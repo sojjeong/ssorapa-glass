@@ -1,0 +1,19 @@
+{
+  "name": "ssorapa-glass",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm --workspace @ssorapa/web run dev",
+    "build": "npm --workspace @ssorapa/game-engine run build && npm --workspace @ssorapa/shared run build && npm --workspace @ssorapa/web run build",
+    "test": "npm --workspace @ssorapa/game-engine run test",
+    "typecheck": "npm --workspace @ssorapa/game-engine run typecheck && npm --workspace @ssorapa/shared run typecheck && npm --workspace @ssorapa/web run typecheck"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}
