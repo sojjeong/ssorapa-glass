@@ -751,14 +751,34 @@ const STORAGE_KEY = 'ssorapa_glass_progress_v1';
 function createInitialProgress() {
   const stages = {};
   for (let i = 1; i <= 10; i++)
-    stages[i] = { status: i === 1 ? 'playing' : 'locked', tries: 0, wrongGuesses: 0 };
+    stages[i] = { status: i === 1 ? 'playing' : 'locked', tries: 0, wrongGuesses: 0, questions: [] };
   return { currentStage: 1, stages };
+}
+// 구버전(questions 없음) 데이터를 현재 구조로 보정
+function normalizeProgress(parsed) {
+  const base = createInitialProgress();
+  if (!parsed || typeof parsed !== 'object') return base;
+  const stages = {};
+  for (let i = 1; i <= 10; i++) {
+    const rec = parsed.stages?.[i];
+    stages[i] = {
+      status: rec?.status ?? base.stages[i].status,
+      tries: typeof rec?.tries === 'number' ? rec.tries : 0,
+      wrongGuesses: typeof rec?.wrongGuesses === 'number' ? rec.wrongGuesses : 0,
+      ...(rec?.solvedAt ? { solvedAt: rec.solvedAt } : {}),
+      questions: Array.isArray(rec?.questions) ? rec.questions : [],
+    };
+  }
+  const currentStage =
+    typeof parsed.currentStage === 'number' && parsed.currentStage >= 1 && parsed.currentStage <= 10
+      ? parsed.currentStage : 1;
+  return { currentStage, stages };
 }
 function loadProgress() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createInitialProgress();
-    return JSON.parse(raw);
+    return normalizeProgress(JSON.parse(raw));
   } catch { return createInitialProgress(); }
 }
 function saveProgress(progress) {
@@ -766,7 +786,7 @@ function saveProgress(progress) {
 }
 function incrementTry(stage) {
   const progress = loadProgress();
-  const record = progress.stages[stage] ?? { status:'playing', tries:0, wrongGuesses:0 };
+  const record = progress.stages[stage] ?? { status:'playing', tries:0, wrongGuesses:0, questions:[] };
   record.tries += 1;
   progress.stages[stage] = record;
   saveProgress(progress);
@@ -788,6 +808,38 @@ function markStageFailed(stage) {
   const record = progress.stages[stage];
   if (record) { record.status = 'failed'; record.wrongGuesses += 1; }
   saveProgress(progress);
+  return progress;
+}
+// 질문 중복 판정 키: 같은 포트+같은 모드, 같은 칸 재질문은 트라이 제외
+function questionKey(q) {
+  return q.kind === 'peek' ? `peek:${q.col},${q.row}` : `${q.kind}:${q.portId}`;
+}
+function getStageQuestions(stage) {
+  return loadProgress().stages[stage]?.questions ?? [];
+}
+/** 새 질문이면 기록+트라이 증가(recorded=true), 재질문이면 그대로(recorded=false) */
+function recordQuestion(stage, question) {
+  const progress = loadProgress();
+  const record = progress.stages[stage] ??
+    { status:'playing', tries:0, wrongGuesses:0, questions:[] };
+  record.questions ??= [];
+  if (record.questions.some(q => questionKey(q) === questionKey(question))) {
+    progress.stages[stage] = record;
+    return { progress, recorded:false };
+  }
+  record.questions.push(question);
+  record.tries += 1;
+  progress.stages[stage] = record;
+  saveProgress(progress);
+  return { progress, recorded:true };
+}
+// 단계 다시 시작: 해당 단계 질문 기록만 지운다 (상태·트라이 누적은 유지)
+function clearStageQuestions(stage) {
+  const progress = loadProgress();
+  if (progress.stages[stage]) {
+    progress.stages[stage].questions = [];
+    saveProgress(progress);
+  }
   return progress;
 }
 
@@ -1085,7 +1137,8 @@ if (typeof module!=='undefined' && module.exports) {
     transformPolygon, placedPolygon, polygonKey, mixColors, traceBeam,
     peekCell, cellName, validatePlacement, checkPlacement, polygonOverlapArea, isCorrect,
     STATIC_STAGES, stagePlacements, SITE_URL, loadProgress, saveProgress, incrementTry,
-    markStageSolved, markStageFailed, buildKakaoShareText, shareProgress };
+    markStageSolved, markStageFailed, buildKakaoShareText, shareProgress,
+    questionKey, getStageQuestions, recordQuestion, clearStageQuestions };
 }
 /* ===== UI ===== */
 if (typeof document!=='undefined') {
@@ -1207,17 +1260,50 @@ if (typeof document!=='undefined') {
     puzzle=stagePlacements(stageConfig);
     activePieces=stageConfig.pieces.map(pc=>PIECE_BY_ID[STAGE_PIECE_ID[pc.id]]);
     progress.currentStage=n; saveProgress(progress);
-    resetAttempt();
+    restoreAttempt();
   }
-  function resetAttempt(){
+  // 저장된 질문 기록으로 로그·포트 표시·들여다보기 마커 복원
+  function restoreAttempt(){
     mode='beam'; beamMode='exit'; over=false;
     askedPorts=new Set(); peeked=new Map(); logItems=[];
     lastIn=lastOut=null; guess=new Map();
     selected=activePieces[0].id; selRot=0; selFlip=false;
+    for (const q of progress.stages[currentStageNum]?.questions ?? []) {
+      if (q.kind==='peek') peeked.set(q.col+','+q.row, q.cellColor);
+      else {
+        askedPorts.add((q.kind==='beam-exit'?'exit':'bounce')+':'+q.portId);
+        lastIn=q.portId;
+        lastOut=q.kind==='beam-exit' ? q.exitId : null;
+      }
+      logItems.push(formatQuestionLog(q));
+    }
     $('answer').classList.remove('show');
     $('result').className='result';
     $('next-stage').style.display='none';
     render();
+  }
+  // 다시 시작: 이 단계 질문 기록을 지우고 처음 상태로 (트라이·상태 기록은 유지)
+  function resetAttempt(){
+    if ((progress.stages[currentStageNum]?.questions?.length ?? 0) > 0 &&
+        !confirm('다시 시작할까요? 이 단계의 질문 기록이 지워집니다.')) return;
+    progress=clearStageQuestions(currentStageNum);
+    restoreAttempt();
+  }
+  function formatQuestionLog(q){
+    if (q.kind==='peek') return '👁 '+peekMessage(q.col, q.row, q.cellColor);
+    if (q.absorbed)
+      return `🔦 [${q.kind==='beam-exit'?'위치·색':'반사 횟수'}] <b>${q.portId}</b>에서 비춘 빛은 <b>소멸되었습니다.</b>`;
+    if (q.kind==='beam-exit')
+      return `🔦 [위치·색] <span class="swatch" style="background:${BEAM_COLOR_HEX[q.color]}"></span>`+
+        `<b>${q.portId}</b>에서 비추면 <b>${q.exitId}</b>로 <b>${BEAM_COLOR_KO[q.color]}</b> 빛이 나옵니다.`;
+    return `↩️ [반사 횟수] <b>${q.portId}</b>에서 비추면 빛이 <b>${q.bounces}번</b> 반사됩니다.`;
+  }
+  function peekMessage(c, r, col){
+    return col==='black'
+      ? `<b>${cellName(c,r)}</b>: 관측할 수 없습니다. 소멸되었습니다.`
+      : col
+      ? `<span class="swatch" style="background:${PIECE_HEX[col]}"></span><b>${cellName(c,r)}</b>에는 <b>${COLOR_KO[col]}</b> 유리가 있습니다.`
+      : `<b>${cellName(c,r)}</b>에는 아무것도 없습니다.`;
   }
   function renderPalette(){
     const wrap=$('pieces'); wrap.innerHTML='';
@@ -1246,43 +1332,35 @@ if (typeof document!=='undefined') {
     if (over) return;
     if (mode!=='beam'){ setMode('beam'); }
     const res=traceBeam(puzzle, id);
-    const key=beamMode+':'+id;
-    const again=askedPorts.has(key);
-    if (!again){ progress=incrementTry(currentStageNum); askedPorts.add(key); }
+    const askedAt=new Date().toISOString();
+    const question=beamMode==='exit'
+      ? { kind:'beam-exit', portId:id, exitId:res.exitId, color:res.color,
+          absorbed:res.absorbed, askedAt }
+      : { kind:'beam-bounce', portId:id, bounces:res.bounces,
+          absorbed:res.absorbed, askedAt };
+    const { progress:next, recorded }=recordQuestion(currentStageNum, question);
+    progress=next;
+    askedPorts.add(beamMode+':'+id);
     lastIn=id;
-    let msg, logMsg;
-    if (res.absorbed){
-      lastOut=null;
-      msg=`<b>${id}</b>에서 비춘 빛은 <b>소멸되었습니다.</b>`;
-      logMsg=`🔦 [${beamMode==='exit'?'위치·색':'반사 횟수'}] ${msg}`;
-    } else if (beamMode==='exit'){
-      lastOut=res.exitId;
-      const colorKo=BEAM_COLOR_KO[res.color];
-      msg=`<span class="swatch" style="background:${BEAM_COLOR_HEX[res.color]}"></span>`+
-        `<b>${id}</b>에서 비추면 <b>${res.exitId}</b>로 <b>${colorKo}</b> 빛이 나옵니다.`;
-      logMsg=`🔦 [위치·색] ${msg}`;
-    } else {
-      lastOut=null;
-      msg=`<b>${id}</b>에서 비추면 빛이 <b>${res.bounces}번</b> 반사됩니다.`;
-      logMsg=`↩️ [반사 횟수] ${msg}`;
-    }
-    answer(msg+(again?' (재질문이라 횟수 제외)':''));
-    if (!again) logItems.push(logMsg);
+    lastOut=beamMode==='exit' ? res.exitId : null;
+    const logMsg=formatQuestionLog(question);
+    const msg=logMsg.replace(/^[^ ]+ \[[^\]]+\] /, '');
+    answer(msg+(recorded?'':' (재질문이라 횟수 제외)'));
+    if (recorded) logItems.push(logMsg);
     render();
   }
   function onCell(c,r){
     if (over) return;
     if (mode==='peek'){
-      const key=c+','+r, again=peeked.has(key);
       const col=peekCell(puzzle,c,r);
-      if (!again){ progress=incrementTry(currentStageNum); peeked.set(key,col); }
-      const msg=col==='black'
-        ? `<b>${cellName(c,r)}</b>: 관측할 수 없습니다. 소멸되었습니다.`
-        : col
-        ? `<span class="swatch" style="background:${PIECE_HEX[col]}"></span><b>${cellName(c,r)}</b>에는 <b>${COLOR_KO[col]}</b> 유리가 있습니다.`
-        : `<b>${cellName(c,r)}</b>에는 아무것도 없습니다.`;
-      answer(msg+(again?' (재질문이라 횟수 제외)':''));
-      if (!again) logItems.push(`👁 ${msg}`);
+      const question={ kind:'peek', col:c, row:r, cellColor:col,
+        askedAt:new Date().toISOString() };
+      const { progress:next, recorded }=recordQuestion(currentStageNum, question);
+      progress=next;
+      peeked.set(c+','+r, col);
+      const msg=peekMessage(c,r,col);
+      answer(msg+(recorded?'':' (재질문이라 횟수 제외)'));
+      if (recorded) logItems.push(`👁 ${msg}`);
       render();
     } else if (mode==='design'){
       placeSelected(c,r);
@@ -1360,7 +1438,7 @@ if (typeof document!=='undefined') {
       answer('공유에 실패했어요. 다시 시도해 주세요.');
     }
   });
-  render();
+  restoreAttempt();
 }
 </script>
 </body>
