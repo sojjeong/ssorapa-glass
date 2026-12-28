@@ -1,20 +1,77 @@
+import { BEAM_COLOR_KO, PIECE_BY_ID, type BeamColor } from '@ssorapa/game-engine';
+import { RESTORATION_GOAL } from '../gameCopy';
+import { BEAM_FILL, PIECE_FILL } from '../styles/gameColors';
+
+const MIX_ROWS: readonly { inputs: readonly BeamColor[]; result: BeamColor }[] = [
+  { inputs: ['red', 'yellow'], result: 'orange' },
+  { inputs: ['red', 'blue'], result: 'purple' },
+  { inputs: ['yellow', 'blue'], result: 'green' },
+  { inputs: ['red', 'yellow', 'blue'], result: 'black' },
+  { inputs: ['red', 'white'], result: 'pink' },
+  { inputs: ['yellow', 'white'], result: 'lemon' },
+  { inputs: ['blue', 'white'], result: 'sky' },
+  { inputs: ['orange', 'white'], result: 'light-orange' },
+  { inputs: ['purple', 'white'], result: 'light-purple' },
+  { inputs: ['green', 'white'], result: 'light-green' },
+  { inputs: ['red', 'yellow', 'blue', 'white'], result: 'gray' },
+];
+
 export function RulesDetails() {
   return (
-    <>
-      <details className="sg-details">
-        <summary>배치 규칙</summary>
+    <div className="space-y-3">
+      <p className="hint">{RESTORATION_GOAL}</p>
+      <details className="sg-details" open>
+        <summary>빛 혼합 규칙</summary>
         <p>
-          숨겨진 조각들은 아래 규칙을 모두 지켜 배치돼 있어요. 설계도에 조각을 놓을 때도 같은 규칙이
-          적용됩니다.
+          빛이 조각에 반사되면 닿은 조각의 색깔이 섞여 출구로 나와요. 같은 색깔은 여러 번 닿아도
+          한 번만 섞여요.
+        </p>
+
+        <div className="mix-grid">
+          {MIX_ROWS.map(({ inputs, result }) => (
+            <div key={result} className="mix-chip">
+              <span style={{ color: 'var(--muted)' }}>
+                {inputs.map((color) => BEAM_COLOR_KO[color]).join(' + ')}
+              </span>
+              <span className="inline-flex items-center font-bold">
+                <span
+                  className="swatch"
+                  style={{
+                    background: BEAM_FILL[result],
+                    width: 14,
+                    height: 14,
+                    marginRight: 5,
+                  }}
+                />
+                {BEAM_COLOR_KO[result]}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <p style={{ marginTop: 12 }}>
+          <b>{PIECE_BY_ID.crystal.nameKo}</b>에서 빛이 반사돼도 색깔은 바뀌지 않아요.
+        </p>
+        <p>
+          <b>{PIECE_BY_ID.obsidian.nameKo}</b>에 닿으면 빛이 흡수돼요. 이때 빛 단서에는 흡수 여부가
+          표시돼요. 복원 설계도에는 흑요석도 정확한 위치와 방향에 배치해야 해요.
+        </p>
+        <p>
+          오늘의 챌린지에서 같은 빛 단서를 다시 확인해도 행동 횟수는 늘지 않아요. 멀티플레이에서
+          이미 공유된 빛 단서는 기록에서 확인할 수 있어요.
+        </p>
+      </details>
+
+      <details className="sg-details" open>
+        <summary>배치 규칙 및 조각 안내</summary>
+        <p>
+          빛 단서에서 알아낸 조각의 위치와 방향을 복원 설계도에 옮겨요. 원래 창의 조각과 복원
+          설계도의 조각에는 같은 배치 규칙이 적용돼요.
         </p>
         <ul>
           <li>
-            <b>격자 면 위로</b>: 조각의 격자 선이 보이는 면이 위로 오도록 놓습니다.
-          </li>
-          <li>
             <b>격자 일치</b>: 조각의 꼭짓점과 보드의 격자 점이, 조각 안의 선과 보드의 격자 선이
-            정확히 일치하도록 놓습니다. 조각 안의 선이 기울어지게 놓을 수 없어요. 회전은 90도
-            단위로만 가능합니다.
+            정확히 일치하도록 놓습니다. 회전은 90도 단위로만 가능합니다.
           </li>
           <li>
             <b>창틀 내부 배치</b>: 조각이 보드의 가장자리 선에 닿을 수는 있지만, 격자 밖으로 벗어날
@@ -34,65 +91,35 @@ export function RulesDetails() {
         </p>
         <ul>
           <li>
-            <span className="swatch" style={{ background: '#e53935' }} />
-            <b>루비 (빨강)</b> — 평행사변형, 가로 3칸 × 세로 1칸이고 위변이 1칸 밀려 있어요.
+            <span className="swatch" style={{ background: PIECE_FILL.red }} />
+            <b>{PIECE_BY_ID.ruby.nameKo}</b> — 평행사변형, 가로 3칸 × 세로 1칸이고 위변이 1칸 밀려 있어요.
           </li>
           <li>
-            <span className="swatch" style={{ background: '#fdd835' }} />
-            <b>앰버 (노랑)</b> — 직각이등변삼각형, 직각을 낀 두 변이 각 2칸이에요.
+            <span className="swatch" style={{ background: PIECE_FILL.yellow }} />
+            <b>{PIECE_BY_ID.amber.nameKo}</b> — 직각이등변삼각형, 직각을 낀 두 변이 각 2칸이에요.
           </li>
           <li>
-            <span className="swatch" style={{ background: '#1e88e5' }} />
-            <b>사파이어 (파랑)</b> — 큰 이등변삼각형, 밑변 4칸에 높이 2칸이에요.
+            <span className="swatch" style={{ background: PIECE_FILL.blue }} />
+            <b>{PIECE_BY_ID.sapphire.nameKo}</b> — 큰 이등변삼각형, 밑변 4칸에 높이 2칸이에요.
           </li>
           <li>
-            <span className="swatch" style={{ background: '#fafafa' }} />
-            <b>오팔 (흰색) 마름모</b> — 대각선이 2칸 × 2칸인 마름모예요.
+            <span className="swatch" style={{ background: PIECE_FILL.white }} />
+            <b>{PIECE_BY_ID['opal-square'].nameKo}</b> — 대각선이 2칸 × 2칸인 마름모예요.
           </li>
           <li>
-            <span className="swatch" style={{ background: '#fafafa' }} />
-            <b>오팔 (흰색) 삼각형</b> — 사파이어와 같은 큰 이등변삼각형(밑변 4칸, 높이 2칸)이에요.
+            <span className="swatch" style={{ background: PIECE_FILL.white }} />
+            <b>{PIECE_BY_ID['opal-triangle'].nameKo}</b> — 사파이어와 같은 큰 이등변삼각형(밑변 4칸, 높이 2칸)이에요.
           </li>
           <li>
-            <span className="swatch" style={{ background: '#a8d8ea' }} />
-            <b>클리어 크리스탈 (투명, 7·9·10단계)</b> — 밑변 2칸·높이 1칸인 이등변삼각형이에요.
+            <span className="swatch" style={{ background: PIECE_FILL.transparent }} />
+            <b>{PIECE_BY_ID.crystal.nameKo}</b> (7·9·10단계) — 밑변 2칸·높이 1칸인 이등변삼각형이에요.
           </li>
           <li>
-            <span className="swatch" style={{ background: '#151515' }} />
-            <b>흑요석 납 블록 (검정, 8·10단계)</b> — 1×2칸을 차지하는 이등변삼각형(밑변 2칸·높이
-            1칸)으로, 뾰족한 부분을 세워 산처럼 배치해요.
+            <span className="swatch" style={{ background: PIECE_FILL.black }} />
+            <b>{PIECE_BY_ID.obsidian.nameKo}</b> (8·10단계) — 밑변 2칸·높이 1칸 이등변삼각형이에요.
           </li>
         </ul>
-        <p>
-          크리스탈과 흑요석도 다른 조각과 같은 배치 규칙(격자 일치, 창틀 내부 배치, 변 접촉 금지,
-          완전 은폐 금지)이 적용돼요.
-        </p>
       </details>
-
-      <details className="sg-details">
-        <summary>빛 색상 규칙</summary>
-        <p>
-          빛은 유리 조각에 부딪혀 튕겨 나오며, 닿은 색이 섞입니다. 같은 색을 여러 번 만나도 한
-          번으로 칩니다.
-        </p>
-        <p>
-          빨강+노랑=주홍 · 빨강+파랑=보라 · 노랑+파랑=녹색 · 빨강+노랑+파랑=검정
-          <br />
-          빨강+흰색=분홍 · 노랑+흰색=레몬 · 파랑+흰색=하늘
-          <br />
-          두 색+흰색=연한 주홍/연한 보라/연한 녹색 · 세 색+흰색=회색
-        </p>
-        <p>
-          <b>클리어 크리스탈 (투명)</b>은 다른 유리와 마찬가지로 빛을 반사하지만, 빛의 색을
-          변화시키지 않아요. 다른 색 유리와 함께 부딪혔다면 그 다른 유리들의 색 규칙만 따릅니다.
-        </p>
-        <p>
-          <b>흑요석 납 블록 (검정)</b>은 빛을 반사하지 않고 완전히 흡수해요. 출구와 색 대신
-          &quot;소멸되었습니다.&quot;라고 답합니다. 복원 설계도에는 흑요석도 다른 조각과 동일하게
-          정확한 위치와 방향으로 배치해 제출합니다.
-        </p>
-        <p>이미 물어본 것을 다시 물으면 트라이 횟수가 늘지 않아요.</p>
-      </details>
-    </>
+    </div>
   );
 }

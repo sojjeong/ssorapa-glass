@@ -1,6 +1,6 @@
-# 쏘라파 글라스 (SSORAPA GLASS)
+# 쏘라파 글라스
 
-대성당 스테인드글라스 논리 추리 웹 보드게임 — **Full-Stack TypeScript 모노레포 + Supabase**
+창틀에 빛을 비춰 출구와 색깔을 확인하고, 그 단서로 스테인드 글라스 조각의 위치와 방향을 찾아 창을 복원하는 웹 보드게임입니다.
 
 ## 기술 스택
 
@@ -10,9 +10,9 @@
 
 ## 주요 문서
 
-- [RULES.md](RULES.md) — 게임 규칙 (오늘의 챌린지 / 실시간 멀티 2~5인 / 공통 3회 제출 기회)
+- [RULES.md](RULES.md) — 게임 규칙 (오늘의 챌린지 / 멀티플레이 2~5인 / 공통 3회 제출 기회)
 - [SPEC.md](SPEC.md) — 보드 좌표계, 7종 조각 기하 스펙, 빛 반사·혼합 규칙
-- [DESIGN.md](DESIGN.md) — 라이트/다크/시스템 디자인 시스템 토큰 및 UI 규격
+- [DESIGN.md](DESIGN.md) — 밝게·어둡게·시스템 설정 테마 및 화면 규격
 - [DB_DESIGN.md](DB_DESIGN.md) — Supabase PostgreSQL 테이블, RLS, Realtime 설계
 
 ## 개발 및 실행

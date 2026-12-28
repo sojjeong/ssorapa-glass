@@ -1,4 +1,4 @@
-# 쏘라파 글라스 (SSORAPA GLASS) 데이터베이스 설계서
+# 쏘라파 글라스 데이터베이스 설계서
 
 현재 레포지토리([index.html](index.html), [src/game-spec.ts](src/game-spec.ts), [src/data/stages.ts](src/data/stages.ts), [src/utils/storage.ts](src/utils/storage.ts), [src/utils/share.ts](src/utils/share.ts))와 규칙 문서([RULES.md](RULES.md), [SPEC.md](SPEC.md))를 기준으로 설계한 **Supabase (PostgreSQL + Auth + Realtime + Edge Functions)** 기능별 데이터베이스 구조입니다.
 
@@ -8,18 +8,18 @@
 
 | 구분 | 포함 기능 | 핵심 목표 |
 |---|---|---|
-| **공통 (인증/계정)** | 계정 프로필 (`profiles`, `public_profiles`), 비밀번호 초기화 로그 (`password_reset_logs`) | `localStorage` 대체, **아이디·패스워드·닉네임** 기반 회원가입/로그인 및 **아이디+닉네임 패스워드 초기화** |
-| **Phase 1 (오늘의 챌린지)** | 오늘의 챌린지 10단계 스테이지, 진행도, 질문 기록, 설계도 임시저장/제출, 기록 공유, 통계 | 기존 `localStorage` 진행 저장을 계정 기반 DB로 전환, **한 시도당 3회 제출 기회** 적용 및 공유/통계 확장 |
-| **Phase 2 (실시간 멀티플레이)** | 방 관리, 시스템 자동 문제 생성, 턴제 실시간 질문·제출 | **출제자 없이** 난이도별 시스템 생성 문제를 탐사자 전원이 차례로 추리, **3회 제출 기회(소진 시 턴 건너뛰고 관전)** |
+| **공통 (인증/계정)** | 계정 프로필 (`profiles`, `public_profiles`), 비밀번호 재설정 로그 (`password_reset_logs`) | `localStorage` 대체, **아이디·비밀번호·닉네임** 기반 회원가입/로그인 및 **아이디+닉네임 비밀번호 재설정** |
+| **Phase 1 (오늘의 챌린지)** | 오늘의 챌린지 10단계, 진행도, 질문 기록, 설계도 임시저장/제출, 기록 공유, 통계 | 기존 `localStorage` 진행 저장을 계정 기반 DB로 전환, **한 도전에서 3회 제출 기회** 적용 및 공유/통계 확장 |
+| **Phase 2 (실시간 멀티플레이)** | 방 관리, 시스템 자동 문제 생성, 차례별 실시간 질문·제출 | **출제자 없이** 난이도별 시스템 생성 문제를 탐사자 전원이 차례로 추리, **3회 제출 기회(소진 시 차례 건너뛰고 관전)** |
 
 ### 핵심 설계 원칙
-1. **아이디 / 패스워드 / 닉네임 기반 인증**: 기존 `localStorage` 진행 저장을 제거하고 Supabase Auth 기반으로 전환합니다. 사용자는 이메일 없이 **아이디(`login_id`)** 와 **패스워드**만으로 가입·로그인하며, 내부적으로 `{login_id}@id.ssorapa.app` 형태의 가상 이메일로 `auth.users`에 매핑합니다(이메일 확인 비활성화).
-2. **아이디+닉네임 패스워드 초기화 및 보호 장치**: 로그인 화면에서 `아이디 + 닉네임`이 일치하면 서버 Edge Function(`reset-password`)으로 새 패스워드를 설정할 수 있습니다. 닉네임은 멀티플레이·공유에서 타인에게 보일 수 있으므로 **`login_id`는 절대 타인에게 노출하지 않고(`public_profiles` 뷰 분리)**, 초기화 시도 횟수 제한(`password_reset_logs`)을 적용합니다.
+1. **아이디 / 비밀번호 / 닉네임 기반 인증**: 기존 `localStorage` 진행 저장을 제거하고 Supabase Auth 기반으로 전환합니다. 사용자는 이메일 없이 **아이디(`login_id`)** 와 **비밀번호**만으로 가입·로그인하며, 내부적으로 `{login_id}@id.ssorapa.app` 형태의 가상 이메일로 `auth.users`에 매핑합니다(이메일 확인 비활성화).
+2. **아이디+닉네임 비밀번호 재설정 및 보호 장치**: 로그인 화면에서 `아이디 + 닉네임`이 일치하면 서버 Edge Function(`reset-password`)으로 새 비밀번호를 설정할 수 있습니다. 닉네임은 멀티플레이·공유에서 타인에게 보일 수 있으므로 **`login_id`는 절대 타인에게 노출하지 않고(`public_profiles` 뷰 분리)**, 재설정 시도 횟수 제한(`password_reset_logs`)을 적용합니다.
 3. **정답 은닉 (Anti-Cheat)**: 정답 조각 배치(`stage_solutions`, `room_puzzles`)를 공개 메타 테이블과 분리해 게임 진행 중 클라이언트 직접 조회를 차단할 수 있습니다.
 4. **재질문 중복 방지**: 기존 `questionKey()` 규칙(`beam-exit:{portId}`, `beam-bounce:{portId}`)을 DB 유니크 인덱스로 보장합니다.
-5. **싱글·멀티 공통 3회 제출 기회**:
-   - **싱글플레이**: 한 시도당 3번의 제출 기회를 부여합니다. 1·2번째 오답 시에는 정답을 공개하지 않고 추리를 이어가며, 3번째 오답 시 실패(`failed`) 처리 및 정답을 공개합니다.
-   - **멀티플레이**: 오답 시 즉시 탈락하지 않고 3번의 기회를 부여합니다. 3번의 기회를 모두 소진한 플레이어는 **턴을 건너뛰고 관전 모드로 전환**되며, 오답 제출 배치는 타 플레이어에게 스포일러되지 않도록 별도 테이블에 비공개 저장합니다.
+5. **오늘의 챌린지·멀티플레이 공통 3회 제출 기회**:
+   - **오늘의 챌린지**: 한 도전에서 3번의 제출 기회를 부여합니다. 1·2번째 오답 시에는 정답을 공개하지 않고 추리를 이어가며, 3번째 오답 시 실패(`failed`) 처리 및 정답을 공개합니다.
+   - **멀티플레이**: 오답 시 즉시 탈락하지 않고 3번의 기회를 부여합니다. 3번의 기회를 모두 소진한 플레이어는 **차례를 건너뛰고 관전 모드로 전환**되며, 오답 제출 배치는 타 플레이어에게 스포일러되지 않도록 별도 테이블에 비공개 저장합니다.
 
 ---
 
@@ -49,17 +49,17 @@ erDiagram
 
 ---
 
-## 3. 공통 테이블 (인증 · 계정 · 패스워드 초기화)
+## 3. 공통 테이블 (인증 · 계정 · 비밀번호 재설정)
 
 ### 3.1 `profiles` (플레이어 계정 프로필 — 본인 전용)
-Supabase `auth.users`와 1:1로 매핑됩니다. 패스워드 초기화 검증에 쓰이는 `login_id`를 보호하기 위해 **본인(`auth.uid() = id`)만 조회**할 수 있습니다.
+Supabase `auth.users`와 1:1로 매핑됩니다. 비밀번호 재설정 검증에 쓰이는 `login_id`를 보호하기 위해 **본인(`auth.uid() = id`)만 조회**할 수 있습니다.
 
 | 컬럼 | 타입 | 제약 | 설명 |
 |---|---|---|---|
 | `id` | `uuid` | PK, FK → `auth.users(id)` ON DELETE CASCADE | 유저 ID |
 | `login_id` | `text` | NOT NULL, CHECK (`login_id ~ '^[a-zA-Z0-9_]{4,20}$'`) | 로그인 아이디 (대소문자 무시 UNIQUE, **타인 비공개**) |
-| `nickname` | `text` | NOT NULL, CHECK (`char_length(trim(nickname)) BETWEEN 2 AND 16`) | 표시 이름 (게임 내 표시 + 비밀번호 초기화 본인 확인용) |
-| `current_stage` | `smallint` | NOT NULL DEFAULT `1`, CHECK (`current_stage >= 1`) | 싱글플레이 마지막 진행 단계 (`storage.ts`의 `currentStage`) |
+| `nickname` | `text` | NOT NULL, CHECK (`char_length(trim(nickname)) BETWEEN 2 AND 16`) | 표시 이름 (게임 내 표시 + 비밀번호 재설정 본인 확인용) |
+| `current_stage` | `smallint` | NOT NULL DEFAULT `1`, CHECK (`current_stage >= 1`) | 오늘의 챌린지 마지막 진행 단계 (`storage.ts`의 `currentStage`) |
 | `created_at` | `timestamptz` | NOT NULL DEFAULT `now()` | 가입 시각 |
 | `updated_at` | `timestamptz` | NOT NULL DEFAULT `now()` | 수정 시각 |
 
@@ -70,8 +70,8 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 패스워드 초기화 검증�
 
 - 정의: `SELECT id, nickname FROM public.profiles` (또는 `SECURITY DEFINER` 조회 함수)
 
-### 3.3 `password_reset_logs` (패스워드 초기화 시도 기록 — 서버 전용)
-로그인창에서 `아이디 + 닉네임` 입력으로 패스워드를 초기화할 때 무차별 대입(Brute-Force)을 막기 위한 Rate Limit 및 감사 로그 테이블입니다.
+### 3.3 `password_reset_logs` (비밀번호 재설정 시도 기록 — 서버 전용)
+로그인창에서 `아이디 + 닉네임` 입력으로 비밀번호를 재설정할 때 무차별 대입(Brute-Force)을 막기 위한 Rate Limit 및 감사 로그 테이블입니다.
 
 | 컬럼 | 타입 | 제약 | 설명 |
 |---|---|---|---|
@@ -82,15 +82,15 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 패스워드 초기화 검증�
 | `succeeded` | `boolean` | NOT NULL | 초기화 성공 여부 |
 | `created_at` | `timestamptz` | NOT NULL DEFAULT `now()` | 시도 시각 |
 
-### 3.4 인증 및 패스워드 초기화 동작 흐름
-1. **회원가입 (아이디 / 패스워드 / 닉네임)**
+### 3.4 인증 및 비밀번호 재설정 동작 흐름
+1. **회원가입 (아이디 / 비밀번호 / 닉네임)**
    - (선택) `check_login_id_available(p_login_id text)` RPC로 실시간 아이디 중복 여부 확인 (`boolean`만 반환)
    - `supabase.auth.signUp({ email: `${loginId.toLowerCase()}@id.ssorapa.app`, password, options: { data: { login_id: loginId, nickname } } })` 호출
    - `auth.users` `AFTER INSERT` 트리거가 `public.profiles`에 자동 INSERT (중복 `login_id` 시 트랜잭션 전체 롤백)
    - Supabase Auth 설정에서 이메일 인증(`enable_confirmations`)을 꺼서 가입 즉시 로그인 세션 발급
-2. **로그인 (아이디 / 패스워드)**
+2. **로그인 (아이디 / 비밀번호)**
    - 입력한 `login_id`를 `${loginId.toLowerCase()}@id.ssorapa.app`으로 변환해 `supabase.auth.signInWithPassword()` 호출
-3. **패스워드 초기화 (로그인창 → 아이디 + 닉네임 입력)**
+3. **비밀번호 재설정 (로그인창 → 아이디 + 닉네임 입력)**
    - 사용자가 `login_id`, `nickname`, `new_password`를 입력해 `reset-password` Edge Function 호출
    - Edge Function이 `password_reset_logs`로 최근 실패 횟수(예: 15분 내 5회) 확인 후 초과 시 차단
    - `profiles`에서 `lower(login_id) = lower($1)` AND `trim(nickname) = trim($2)` 일치 여부 확인
@@ -99,9 +99,9 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 패스워드 초기화 검증�
 
 ---
 
-## 4. Phase 1 — 오늘의 챌린지 (싱글플레이 & 공유/통계)
+## 4. Phase 1 — 오늘의 챌린지 (공유 및 통계)
 
-### 4.1 `stages` (스테이지 공개 메타)
+### 4.1 `stages` (단계 공개 메타)
 [src/data/stages.ts](src/data/stages.ts)의 `STATIC_STAGES` 메타 정보를 저장합니다.
 
 | 컬럼 | 타입 | 제약 | 설명 |
@@ -109,13 +109,13 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 패스워드 초기화 검증�
 | `id` | `smallint` | PK | 단계 번호 (`1..10`, 추후 확장 가능) |
 | `title` | `text` | NOT NULL | 내부 관리용 단계 제목 (UI 미노출) |
 | `difficulty` | `text` | NOT NULL, CHECK (`'easy'`, `'medium'`, `'hard'`) | 난이도 |
-| `mode` | `text` | NOT NULL, CHECK (`'basic'`, `'crystal'`, `'obsidian'`, `'both'`) | 조각 세트 모드 |
+| `mode` | `text` | NOT NULL, CHECK (`'basic'`, `'crystal'`, `'obsidian'`, `'both'`) | 조각 세트 |
 | `piece_ids` | `text[]` | NOT NULL | 사용 조각 ID 배열 (팔레트 렌더링용) |
-| `max_wrong_guesses` | `smallint` | NOT NULL DEFAULT `3`, CHECK (`max_wrong_guesses >= 1`) | 한 시도당 제출 기회 (기본 3회) |
+| `max_wrong_guesses` | `smallint` | NOT NULL DEFAULT `3`, CHECK (`max_wrong_guesses >= 1`) | 한 도전에서 제출 기회 (기본 3회) |
 | `is_published` | `boolean` | NOT NULL DEFAULT `true` | 공개 여부 |
 | `created_at` | `timestamptz` | NOT NULL DEFAULT `now()` | 생성 시각 |
 
-### 4.2 `stage_solutions` (스테이지 정답 배치)
+### 4.2 `stage_solutions` (단계 정답 배치)
 정답 배치를 별도 테이블로 분리합니다.
 - **경량 운영안**: 공개 읽기를 허용하고 기존 클라이언트 광선 시뮬레이터를 그대로 사용
 - **보안 운영안**: 클라이언트 직접 `SELECT` 차단 후 Edge Function / RPC로 질문·채점 처리
@@ -136,17 +136,17 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 패스워드 초기화 검증�
 | `stage_id` | `smallint` | NOT NULL, FK → `stages(id)` | 단계 번호 |
 | `status` | `text` | NOT NULL, CHECK (`'locked'`, `'playing'`, `'solved'`, `'failed'`) | 단계 상태 |
 | `attempt_no` | `integer` | NOT NULL DEFAULT `1` | "다시 시작" 시 +1 (이전 질문 이력 보존) |
-| `tries` | `integer` | NOT NULL DEFAULT `0` | 누적 트라이 수 |
-| `best_tries` | `integer` | NULL | 최소 트라이 성공 기록 (통계/리더보드용) |
+| `tries` | `integer` | NOT NULL DEFAULT `0` | 누적 행동 횟수 |
+| `best_tries` | `integer` | NULL | 복원 성공 시 최소 행동 횟수 (통계/리더보드용) |
 | `wrong_guesses` | `integer` | NOT NULL DEFAULT `0` | 전체 누적 오답 횟수 |
-| `attempt_wrong_guesses` | `smallint` | NOT NULL DEFAULT `0`, CHECK (`attempt_wrong_guesses >= 0`) | 현재 시도 내 오답 횟수 (`0..3`, 1·2회 오답 시 계속 진행, 3회 도달 시 `failed` + 정답 공개, 재시작 시 `0` 초기화) |
+| `attempt_wrong_guesses` | `smallint` | NOT NULL DEFAULT `0`, CHECK (`attempt_wrong_guesses >= 0`) | 현재 도전의 오답 횟수 (`0..3`, 1·2회 오답 시 계속 진행, 3회 도달 시 `failed` + 정답 공개, 재시작 시 `0` 초기화) |
 | `draft_guess` | `jsonb` | NOT NULL DEFAULT `'[]'::jsonb` | 현재 보드 추리 배치 임시저장 (새로고침 복원) |
 | `solved_at` | `timestamptz` | NULL | 최초/최근 성공 시각 |
 | `updated_at` | `timestamptz` | NOT NULL DEFAULT `now()` | 수정 시각 |
 
 - **유니크 제약**: `UNIQUE (user_id, stage_id)`
 
-### 4.4 `stage_questions` (싱글플레이 질문 기록)
+### 4.4 `stage_questions` (오늘의 챌린지 질문 기록)
 `QuestionRecord` 2종(`beam-exit`, `beam-bounce`)을 저장합니다.
 
 | 컬럼 | 타입 | 제약 | 설명 |
@@ -155,7 +155,7 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 패스워드 초기화 검증�
 | `progress_id` | `uuid` | NOT NULL, FK → `stage_progress(id)` ON DELETE CASCADE | 소속 진행 상태 |
 | `user_id` | `uuid` | NOT NULL, FK → `profiles(id)` ON DELETE CASCADE | RLS 단순화용 유저 ID |
 | `stage_id` | `smallint` | NOT NULL, FK → `stages(id)` | 단계 번호 |
-| `attempt_no` | `integer` | NOT NULL DEFAULT `1` | 시도 회차 |
+| `attempt_no` | `integer` | NOT NULL DEFAULT `1` | 도전 번호 |
 | `kind` | `text` | NOT NULL, CHECK (`'beam-exit'`, `'beam-bounce'`) | 질문 종류 |
 | `question_key` | `text` | NOT NULL | 중복 판정 키 (`beam-exit:15`, `beam-bounce:15` 등) |
 | `port_id` | `text` | NOT NULL | 랜턴 포트 (`1..18`, `A..R`) |
@@ -165,9 +165,9 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 패스워드 초기화 검증�
 | `absorbed` | `boolean` | NOT NULL DEFAULT `false` | 흑요석 소멸 여부 |
 | `asked_at` | `timestamptz` | NOT NULL DEFAULT `now()` | 질문 시각 |
 
-- **유니크 제약**: `UNIQUE (progress_id, attempt_no, question_key)` → 재질문 시 트라이 미증가 보장
+- **유니크 제약**: `UNIQUE (progress_id, attempt_no, question_key)` → 재질문 시 행동 횟수 유지 보장
 
-### 4.5 `stage_submissions` (싱글플레이 설계도 제출 이력)
+### 4.5 `stage_submissions` (오늘의 챌린지 설계도 제출 이력)
 
 | 컬럼 | 타입 | 제약 | 설명 |
 |---|---|---|---|
@@ -176,10 +176,10 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 패스워드 초기화 검증�
 | `user_id` | `uuid` | NOT NULL, FK → `profiles(id)` ON DELETE CASCADE | 플레이어 |
 | `stage_id` | `smallint` | NOT NULL, FK → `stages(id)` | 단계 번호 |
 | `attempt_no` | `integer` | NOT NULL | 제출 당시 회차 |
-| `attempt_index` | `smallint` | NOT NULL, CHECK (`attempt_index >= 1`) | 해당 시도 내 몇 번째 제출인지 (`1`, `2`, `3`) |
+| `attempt_index` | `smallint` | NOT NULL, CHECK (`attempt_index >= 1`) | 해당 도전에서 몇 번째 제출인지 (`1`, `2`, `3`) |
 | `guess_pieces` | `jsonb` | NOT NULL | 제출한 조각 배치 |
 | `is_correct` | `boolean` | NOT NULL | 정답 여부 |
-| `tries_at_submit` | `integer` | NOT NULL | 제출 시점 트라이 수 |
+| `tries_at_submit` | `integer` | NOT NULL | 제출 시점 행동 횟수 |
 | `submitted_at` | `timestamptz` | NOT NULL DEFAULT `now()` | 제출 시각 |
 
 ### 4.6 `share_snapshots` & `stage_stats` View (기록 공유 & 통계)
@@ -191,24 +191,24 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 패스워드 초기화 검증�
 | `short_code` | `text` | PK | 짧은 공유 코드 (예: `a8f3k2`) |
 | `user_id` | `uuid` | NOT NULL, FK → `profiles(id)` ON DELETE CASCADE | 작성자 |
 | `solved_count` | `smallint` | NOT NULL | 완료 단계 수 |
-| `summary` | `jsonb` | NOT NULL | 단계별 상태/트라이 요약 스냅샷 |
+| `summary` | `jsonb` | NOT NULL | 단계별 상태와 행동 횟수의 공유용 요약 |
 | `created_at` | `timestamptz` | NOT NULL DEFAULT `now()` | 생성 시각 |
 
 **`stage_stats` (SQL View)**
-- `stage_progress` + `ssorapa_profiles` 기반 단계별 `clear_count`, `attempt_users`, `avg_best_tries`, `min_best_tries`, `top_nicknames`(최단 트라이 달성자 닉네임 배열, `login_id` 미노출) 집계 제공
+- `stage_progress` + `ssorapa_profiles` 기반 단계별 `clear_count`, `attempt_users`, `avg_best_tries`, `min_best_tries`, `top_nicknames`(최소 행동 횟수 기록의 1등 닉네임 배열, `login_id` 미노출) 집계 제공
 
 ---
 
-## 5. Phase 2 — 실시간 멀티플레이어 (시스템 문제 생성 + 3회 기회)
+## 5. Phase 2 — 멀티플레이 (시스템 문제 생성 + 3회 기회)
 
 > **규칙 요약**
 > - 별도의 인간 출제자 없이, 게임 시작 시 방에서 선택한 `difficulty`·`mode`에 따라 **내부 로직이 공통 문제를 자동 생성**합니다.
 > - 방에 참가한 모든 플레이어는 **탐사자**로서 좌석 순서(`seat_no`)대로 차례를 돌며 질문하거나 설계도를 제출합니다.
 > - **오답 시 즉시 탈락하지 않고 총 3번의 제출 기회**(`max_wrong_guesses = 3`)를 가집니다.
-> - **3번의 기회를 모두 소진한 플레이어는 턴을 건너뛰고 관전 모드로 전환**되며, 남은 플레이어들끼리 턴을 이어갑니다.
-> - 누군가 정답을 맞히거나, 모든 참가자가 3번의 기회를 모두 소진하면 라운드가 종료되고 정답 보드가 공개됩니다.
+> - **3번의 기회를 모두 소진한 플레이어는 차례를 건너뛰고 관전 모드로 전환**되며, 남은 플레이어들끼리 차례를 이어갑니다.
+> - 누군가 정답을 맞히거나, 모든 참가자가 3번의 기회를 모두 소진하면 경기가 종료되고 정답 보드가 공개됩니다.
 
-### 5.1 `rooms` (멀티플레이 방 & 턴 상태 — Realtime 구독 대상)
+### 5.1 `rooms` (멀티플레이 방 & 차례 상태 — Realtime 구독 대상)
 
 | 컬럼 | 타입 | 제약 | 설명 |
 |---|---|---|---|
@@ -216,16 +216,16 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 패스워드 초기화 검증�
 | `code` | `text` | UNIQUE NOT NULL | 초대 코드 (예: 6자리 영숫자) |
 | `host_id` | `uuid` | NOT NULL, FK → `profiles(id)` | 방장 |
 | `difficulty` | `text` | NOT NULL DEFAULT `'medium'`, CHECK (`'easy'`, `'medium'`, `'hard'`) | 시스템 문제 생성 난이도 |
-| `mode` | `text` | NOT NULL DEFAULT `'basic'`, CHECK (`'basic'`, `'crystal'`, `'obsidian'`, `'both'`) | 조각 세트 모드 |
+| `mode` | `text` | NOT NULL DEFAULT `'basic'`, CHECK (`'basic'`, `'crystal'`, `'obsidian'`, `'both'`) | 조각 세트 |
 | `max_players` | `smallint` | NOT NULL DEFAULT `4`, CHECK (`max_players BETWEEN 2 AND 5`) | 최대 인원 |
 | `max_wrong_guesses` | `smallint` | NOT NULL DEFAULT `3`, CHECK (`max_wrong_guesses >= 1`) | **1인당 제출 기회 (기본 3회)** |
 | `status` | `text` | NOT NULL DEFAULT `'waiting'`, CHECK (`'waiting'`, `'playing'`, `'finished'`, `'cancelled'`) | 방 상태 |
-| `round_no` | `smallint` | NOT NULL DEFAULT `1` | 재경기 시 +1 증가 |
+| `round_no` | `smallint` | NOT NULL DEFAULT `1` | 새 경기 시작 시 1 증가 |
 | `current_turn_seat` | `smallint` | NULL | 현재 차례인 `seat_no` |
-| `turn_no` | `integer` | NOT NULL DEFAULT `0` | 현재 라운드 누적 턴 수 |
+| `turn_no` | `integer` | NOT NULL DEFAULT `0` | 현재 경기 누적 차례 수 |
 | `winner_id` | `uuid` | NULL, FK → `profiles(id)` | 승리자 (전원 3회 소진 시 `NULL`) |
-| `started_at` | `timestamptz` | NULL | 라운드 시작 시각 |
-| `finished_at` | `timestamptz` | NULL | 라운드 종료 시각 |
+| `started_at` | `timestamptz` | NULL | 경기 시작 시각 |
+| `finished_at` | `timestamptz` | NULL | 경기 종료 시각 |
 | `created_at` | `timestamptz` | NOT NULL DEFAULT `now()` | 생성 시각 |
 
 ### 5.2 `room_puzzles` (시스템 생성 비밀 문제)
@@ -235,9 +235,9 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 패스워드 초기화 검증�
 |---|---|---|---|
 | `id` | `uuid` | PK DEFAULT `gen_random_uuid()` | 문제 ID |
 | `room_id` | `uuid` | NOT NULL, FK → `rooms(id)` ON DELETE CASCADE | 소속 방 |
-| `round_no` | `smallint` | NOT NULL DEFAULT `1` | 라운드 번호 |
+| `round_no` | `smallint` | NOT NULL DEFAULT `1` | 경기 번호 |
 | `difficulty` | `text` | NOT NULL | 생성 당시 난이도 |
-| `mode` | `text` | NOT NULL | 생성 당시 조각 모드 |
+| `mode` | `text` | NOT NULL | 생성 당시 조각 세트 |
 | `piece_ids` | `text[]` | NOT NULL | 사용된 조각 ID 목록 |
 | `pieces` | `jsonb` | NOT NULL | **정답 배치** `PiecePlacement[]` |
 | `metrics` | `jsonb` | NULL | 최대/평균 반사 횟수, 색 혼합/소멸 포트 수 |
@@ -255,22 +255,22 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 패스워드 초기화 검증�
 | `id` | `uuid` | PK DEFAULT `gen_random_uuid()` | 참가 레코드 ID |
 | `room_id` | `uuid` | NOT NULL, FK → `rooms(id)` ON DELETE CASCADE | 소속 방 |
 | `user_id` | `uuid` | NOT NULL, FK → `profiles(id)` ON DELETE CASCADE | 플레이어 |
-| `seat_no` | `smallint` | NOT NULL | 턴 순서 (`1..max_players`) |
+| `seat_no` | `smallint` | NOT NULL | 차례 순서 (`1..max_players`) |
 | `is_ready` | `boolean` | NOT NULL DEFAULT `false` | 대기실 준비 상태 |
-| `wrong_guesses` | `smallint` | NOT NULL DEFAULT `0`, CHECK (`wrong_guesses >= 0`) | 현재 라운드 오답 수 (남은 기회 = `max_wrong_guesses - wrong_guesses`, `>= max_wrong_guesses` 시 턴 건너뛰고 관전 전환) |
+| `wrong_guesses` | `smallint` | NOT NULL DEFAULT `0`, CHECK (`wrong_guesses >= 0`) | 현재 경기 오답 수 (남은 제출 기회 = `max_wrong_guesses - wrong_guesses`, `>= max_wrong_guesses` 시 차례 건너뛰고 관전 전환) |
 | `joined_at` | `timestamptz` | NOT NULL DEFAULT `now()` | 입장 시각 |
 
 - **유니크 제약**: `UNIQUE (room_id, user_id)`, `UNIQUE (room_id, seat_no)`
 
-### 5.4 `room_player_drafts` (멀티플레이 개인 추리 시트 — 본인 전용)
+### 5.4 `room_player_drafts` (멀티플레이 개인 복원 설계도 — 본인 전용)
 `room_players`는 Realtime으로 전원이 구독하므로, 상대방에게 추리 배치가 노출되지 않도록 개인 임시 배치만 별도 테이블로 분리합니다.
 
 | 컬럼 | 타입 | 제약 | 설명 |
 |---|---|---|---|
 | `room_player_id` | `uuid` | PK, FK → `room_players(id)` ON DELETE CASCADE | 참가 레코드 ID |
 | `user_id` | `uuid` | NOT NULL, FK → `profiles(id)` ON DELETE CASCADE | 본인 확인용 유저 ID |
-| `round_no` | `smallint` | NOT NULL DEFAULT `1` | 라운드 번호 |
-| `draft_guess` | `jsonb` | NOT NULL DEFAULT `'[]'::jsonb` | 본인 추리 시트 배치 |
+| `round_no` | `smallint` | NOT NULL DEFAULT `1` | 경기 번호 |
+| `draft_guess` | `jsonb` | NOT NULL DEFAULT `'[]'::jsonb` | 본인 복원 설계도 배치 |
 | `updated_at` | `timestamptz` | NOT NULL DEFAULT `now()` | 수정 시각 |
 
 ### 5.5 `room_actions` (실시간 공유 질문/이벤트 로그 — Realtime 구독 대상)
@@ -280,8 +280,8 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 패스워드 초기화 검증�
 |---|---|---|---|
 | `id` | `bigint` | PK GENERATED ALWAYS AS IDENTITY | 행동 ID |
 | `room_id` | `uuid` | NOT NULL, FK → `rooms(id)` ON DELETE CASCADE | 소속 방 |
-| `round_no` | `smallint` | NOT NULL | 라운드 번호 |
-| `turn_no` | `integer` | NOT NULL | 턴 번호 |
+| `round_no` | `smallint` | NOT NULL | 경기 번호 |
+| `turn_no` | `integer` | NOT NULL | 차례 번호 |
 | `actor_id` | `uuid` | NOT NULL, FK → `profiles(id)` | 행동한 플레이어 |
 | `kind` | `text` | NOT NULL, CHECK (`'beam-exit'`, `'beam-bounce'`, `'submit'`) | 행동 종류 |
 | `question_key` | `text` | NULL | 질문 중복 방지 키 (`submit`은 `NULL`) |
@@ -291,7 +291,7 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 패스워드 초기화 검증�
 | `bounces` | `smallint` | NULL | 반사 횟수 |
 | `absorbed` | `boolean` | NOT NULL DEFAULT `false` | 흑요석 소멸 여부 |
 | `is_correct` | `boolean` | NULL | `kind = 'submit'`일 때 정오답 여부만 공개 |
-| `remaining_attempts` | `smallint` | NULL | `kind = 'submit'` 오답 시 남은 기회 (`2`, `1`, `0`) |
+| `remaining_attempts` | `smallint` | NULL | `kind = 'submit'` 오답 시 남은 제출 기회 (`2`, `1`, `0`) |
 | `created_at` | `timestamptz` | NOT NULL DEFAULT `now()` | 기록 시각 |
 
 - **부분 유니크 인덱스**: `UNIQUE (room_id, round_no, question_key) WHERE question_key IS NOT NULL`
@@ -303,7 +303,7 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 패스워드 초기화 검증�
 |---|---|---|---|
 | `id` | `bigint` | PK GENERATED ALWAYS AS IDENTITY | 제출 ID |
 | `room_id` | `uuid` | NOT NULL, FK → `rooms(id)` ON DELETE CASCADE | 소속 방 |
-| `round_no` | `smallint` | NOT NULL | 라운드 번호 |
+| `round_no` | `smallint` | NOT NULL | 경기 번호 |
 | `action_id` | `bigint` | NOT NULL, FK → `room_actions(id)` ON DELETE CASCADE | 연결된 공개 이벤트 ID |
 | `user_id` | `uuid` | NOT NULL, FK → `profiles(id)` | 제출자 |
 | `attempt_index` | `smallint` | NOT NULL, CHECK (`attempt_index >= 1`) | 몇 번째 제출 기회인지 (`1`, `2`, `3`) |
@@ -313,7 +313,7 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 패스워드 초기화 검증�
 
 ---
 
-## 6. 실시간 멀티플레이어 처리 흐름
+## 6. 멀티플레이 처리 흐름
 
 ```mermaid
 sequenceDiagram
@@ -331,7 +331,7 @@ sequenceDiagram
     DB-->>P2: Realtime 브로드캐스트 (게임 시작)
 
     Host->>EF: room-action (beam-exit / beam-bounce)
-    EF->>DB: room_puzzles 조회 → 시뮬레이션 → room_actions INSERT + 다음 턴 이동
+    EF->>DB: room_puzzles 조회 → 시뮬레이션 → room_actions INSERT + 다음 차례 이동
     DB-->>Host: Realtime 브로드캐스트 (질문 결과 공유)
     DB-->>P2: Realtime 브로드캐스트 (질문 결과 공유)
 
@@ -342,13 +342,13 @@ sequenceDiagram
         DB-->>Host: 승리 및 room_puzzles 정답 공개
         DB-->>P2: 승리 및 room_puzzles 정답 공개
     else 오답 (wrong_guesses < 3)
-        EF->>DB: room_players(wrong_guesses + 1) + room_actions(is_correct=false, remaining_attempts) + 다음 활성 턴 이동
-        DB-->>Host: 오답 & 남은 기회 브로드캐스트 (배치 비공개)
-        DB-->>P2: 오답 & 남은 기회 브로드캐스트 (계속 참여 가능)
+        EF->>DB: room_players(wrong_guesses + 1) + room_actions(is_correct=false, remaining_attempts) + 다음 활성 차례 이동
+        DB-->>Host: 오답 & 남은 제출 기회 브로드캐스트 (배치 비공개)
+        DB-->>P2: 오답 & 남은 제출 기회 브로드캐스트 (계속 참여 가능)
     else 개인 3회 소진 (다른 생존자 존재)
-        EF->>DB: room_players(wrong_guesses = 3) + room_actions(is_correct=false, remaining_attempts=0) + 소진자 건너뛰고 다음 턴 이동
-        DB-->>Host: 관전 전환 & 다음 턴 브로드캐스트
-        DB-->>P2: 기회 소진 → 턴 건너뛰고 관전 모드 전환
+        EF->>DB: room_players(wrong_guesses = 3) + room_actions(is_correct=false, remaining_attempts=0) + 소진자 건너뛰고 다음 차례 이동
+        DB-->>Host: 관전 전환 & 다음 차례 브로드캐스트
+        DB-->>P2: 기회 소진 → 차례 건너뛰고 관전 모드 전환
     else 오답 후 전원 3회 소진
         EF->>DB: rooms(status='finished', winner_id=NULL)
         DB-->>Host: 전원 실패 종료 & room_puzzles 정답 공개
@@ -427,7 +427,7 @@ sequenceDiagram
 
 ### 권장 인덱스
 - `profiles(lower(login_id))` (UNIQUE — 대소문자 무시 아이디 중복 방지)
-- `password_reset_logs(lower(login_id), created_at DESC)` (패스워드 초기화 Rate Limit 조회)
+- `password_reset_logs(lower(login_id), created_at DESC)` (비밀번호 재설정 Rate Limit 조회)
 - `stage_progress(user_id, stage_id)` (UNIQUE)
 - `stage_questions(progress_id, attempt_no, question_key)` (UNIQUE)
 - `stage_questions(progress_id, attempt_no, asked_at)` (질문 로그 정렬 조회)

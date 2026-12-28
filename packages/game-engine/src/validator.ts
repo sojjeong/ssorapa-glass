@@ -23,7 +23,7 @@ const MIXED_COLORS = new Set<BeamColor>([
 ]);
 
 /**
- * 추리 시트에 조각 하나를 놓을 수 있는지 검사.
+ * 복원 설계도에 조각 하나를 놓을 수 있는지 검사.
  * 불가능하면 한국어 오류 문구 반환, 가능하면 null.
  */
 export function checkPlacement(

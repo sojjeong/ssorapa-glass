@@ -7,8 +7,8 @@ export const MAX_WRONG_GUESSES = 3 as const;
 export const PIECES: readonly PieceDef[] = [
   {
     id: 'ruby',
-    nameKo: '루비 빨강',
-    shortNameKo: '루비 빨강',
+    nameKo: '루비 (빨간색)',
+    shortNameKo: '루비',
     color: 'red',
     polygon: [
       [1, 0],
@@ -19,8 +19,8 @@ export const PIECES: readonly PieceDef[] = [
   },
   {
     id: 'amber',
-    nameKo: '앰버 노랑',
-    shortNameKo: '앰버 노랑',
+    nameKo: '앰버 (노란색)',
+    shortNameKo: '앰버',
     color: 'yellow',
     polygon: [
       [0, 0],
@@ -30,8 +30,8 @@ export const PIECES: readonly PieceDef[] = [
   },
   {
     id: 'sapphire',
-    nameKo: '사파이어 파랑',
-    shortNameKo: '사파이어 파랑',
+    nameKo: '사파이어 (파란색)',
+    shortNameKo: '사파이어',
     color: 'blue',
     polygon: [
       [2, 0],
@@ -41,8 +41,8 @@ export const PIECES: readonly PieceDef[] = [
   },
   {
     id: 'opal-square',
-    nameKo: '오팔 흰색 마름모',
-    shortNameKo: '오팔 흰색 마름모',
+    nameKo: '오팔 마름모 (흰색)',
+    shortNameKo: '오팔 마름모',
     color: 'white',
     polygon: [
       [1, 0],
@@ -53,8 +53,8 @@ export const PIECES: readonly PieceDef[] = [
   },
   {
     id: 'opal-triangle',
-    nameKo: '오팔 흰색 삼각형',
-    shortNameKo: '오팔 흰색 삼각형',
+    nameKo: '오팔 삼각형 (흰색)',
+    shortNameKo: '오팔 삼각형',
     color: 'white',
     polygon: [
       [2, 0],
@@ -64,8 +64,8 @@ export const PIECES: readonly PieceDef[] = [
   },
   {
     id: 'crystal',
-    nameKo: '클리어 크리스탈 투명',
-    shortNameKo: '클리어 크리스탈 투명',
+    nameKo: '투명 크리스탈',
+    shortNameKo: '투명 크리스탈',
     color: 'transparent',
     expansion: 'crystal',
     polygon: [
@@ -76,8 +76,8 @@ export const PIECES: readonly PieceDef[] = [
   },
   {
     id: 'obsidian',
-    nameKo: '흑요석 검정',
-    shortNameKo: '흑요석 검정',
+    nameKo: '흑요석 (검은색)',
+    shortNameKo: '흑요석',
     color: 'black',
     expansion: 'obsidian',
     polygon: [
@@ -133,7 +133,7 @@ export const PORTS: readonly Port[] = [
 export const PORT_BY_ID: Record<string, Port> = Object.fromEntries(PORTS.map((p) => [p.id, p]));
 
 export const BEAM_COLOR_KO: Record<BeamColor, string> = {
-  transparent: '투명색',
+  transparent: '투명',
   red: '빨간색',
   yellow: '노란색',
   blue: '파란색',
@@ -181,16 +181,16 @@ export const PIECE_HEX: Record<PieceColor, string> = {
 };
 
 export const DIFFICULTY_KO: Record<Difficulty, string> = {
-  easy: 'Easy 🟢',
-  medium: 'Medium ✨',
-  hard: 'Hard 🔥',
+  easy: '쉬움',
+  medium: '중간',
+  hard: '어려움',
 };
 
 export const MODE_KO: Record<GameMode, string> = {
   basic: '기본 5조각',
-  crystal: '기본 5조각 + 크리스탈(투명)',
-  obsidian: '기본 5조각 + 흑요석(검정)',
-  both: '기본 5조각 + 크리스탈 + 흑요석 (7조각)',
+  crystal: `기본 5조각 + ${PIECE_BY_ID.crystal.shortNameKo}`,
+  obsidian: `기본 5조각 + ${PIECE_BY_ID.obsidian.shortNameKo}`,
+  both: `기본 5조각 + ${PIECE_BY_ID.crystal.shortNameKo} + ${PIECE_BY_ID.obsidian.shortNameKo}`,
 };
 
 export function buildQuestionKey(kind: QuestionKind, portId: string): string {
