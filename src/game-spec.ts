@@ -1,4 +1,4 @@
-// 쏘라파 글라스 (SSORAPA GLASS) 구현 스펙
+// 쏘라파 글라스 구현 스펙
 // 규칙 원문은 RULES.md, 조각 모양은 제공된 룰북 PDF의 배치/반사 예시 도판에서 읽은 값이다.
 // 좌표계: 보드 격자점 기준. x=0..10 (왼쪽→오른쪽), y=0..8 (위→아래). 단위는 칸.
 
@@ -19,42 +19,42 @@ export interface PieceDef {
 export const PIECES: readonly PieceDef[] = [
   {
     id: 'ruby',
-    nameKo: '루비(빨강) 평행사변형',
+    nameKo: '루비 (빨간색)',
     color: 'red',
     // 가로 3 × 세로 1, 위변이 오른쪽으로 1칸 밀린 평행사변형
     polygon: [[1, 0], [3, 0], [2, 1], [0, 1]],
   },
   {
     id: 'amber',
-    nameKo: '앰버(노랑) 직각삼각형',
+    nameKo: '앰버 (노란색)',
     color: 'yellow',
     // 직각을 낀 두 변이 각 2칸인 직각이등변삼각형
     polygon: [[0, 0], [2, 2], [0, 2]],
   },
   {
     id: 'sapphire',
-    nameKo: '사파이어(파랑) 큰 삼각형',
+    nameKo: '사파이어 (파란색)',
     color: 'blue',
     // 밑변 4칸, 높이 2칸인 이등변삼각형
     polygon: [[2, 0], [4, 2], [0, 2]],
   },
   {
     id: 'opal-square',
-    nameKo: '오팔(흰색) 마름모',
+    nameKo: '오팔 마름모 (흰색)',
     color: 'white',
     // 대각선 2×2인 마름모(45도 회전한 정사각형)
     polygon: [[1, 0], [2, 1], [1, 2], [0, 1]],
   },
   {
     id: 'opal-triangle',
-    nameKo: '오팔(흰색) 큰 삼각형',
+    nameKo: '오팔 삼각형 (흰색)',
     color: 'white',
-    // 밑변 4칸, 높이 2칸인 이등변삼각형 (파랑과 같은 모양)
+    // 밑변 4칸, 높이 2칸인 이등변삼각형 (파란색과 같은 모양)
     polygon: [[2, 0], [4, 2], [0, 2]],
   },
   {
     id: 'crystal',
-    nameKo: '클리어 크리스탈(투명)',
+    nameKo: '투명 크리스탈',
     color: 'transparent',
     expansion: 'crystal',
     // 밑변 2칸, 높이 1칸인 이등변삼각형 (룰북 확장 도판 기준)
@@ -62,7 +62,7 @@ export const PIECES: readonly PieceDef[] = [
   },
   {
     id: 'obsidian',
-    nameKo: '흑요석 납 블록(검정)',
+    nameKo: '흑요석 (검은색)',
     color: 'black',
     expansion: 'obsidian',
     // 1×2칸을 차지하는 이등변삼각형, 뾰족한 쪽을 위로 세워 배치
@@ -111,7 +111,7 @@ export const PORTS: readonly Port[] = [
  *   (수평/수직 변: 진행 방향의 수직 성분 반전, 45도 변: 수평↔수직 전환)
  * - 꼭짓점에 정확히 닿는 경우는 룰북 예시 기준으로 반사 방향을 정해야 하며,
  *   구현 시 "닿은 두 변 중 빛이 향한 쪽"으로 처리하고 테스트 케이스로 고정한다.
- * - 검정 조각에 닿으면 소멸 (출구/색 없음).
+ * - 검은색 조각에 닿으면 소멸 (출구/색 없음).
  * - 닿은 색의 집합(중복 무시, 투명 제외)으로 최종 색을 정한다.
  */
 export type BeamColor =
@@ -136,7 +136,7 @@ export function mixColors(hit: ReadonlySet<Color>): BeamColor {
 }
 
 export const BEAM_COLOR_KO: Record<BeamColor, string> = {
-  transparent: '투명색', red: '빨간색', yellow: '노란색', blue: '파란색', white: '흰색',
+  transparent: '투명', red: '빨간색', yellow: '노란색', blue: '파란색', white: '흰색',
   orange: '주홍색', purple: '보라색', green: '녹색', black: '검은색',
   pink: '분홍색', lemon: '레몬색', sky: '하늘색',
   'light-orange': '연한 주홍색', 'light-purple': '연한 보라색', 'light-green': '연한 녹색',

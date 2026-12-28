@@ -1,4 +1,4 @@
-// localStorage 진행 상태 관리: 현재 단계, 단계별 트라이 횟수, 성공/실패 여부
+// localStorage 진행 상태 관리: 현재 단계, 단계별 행동 횟수, 성공/실패 여부
 export type StageStatus = 'locked' | 'playing' | 'solved' | 'failed';
 
 // 단계별 질문 기록: 랜턴(위치·색 / 반사 횟수)
@@ -10,7 +10,7 @@ export type QuestionRecord =
 
 export interface StageRecord {
   status: StageStatus;
-  tries: number;       // 해당 단계에서 사용한 시도(질문/제출) 횟수
+  tries: number;       // 해당 단계에서 수행한 행동(질문·제출) 횟수
   wrongGuesses: number;
   solvedAt?: string;
   questions: QuestionRecord[]; // 질문 기록 (구버전 데이터에는 없을 수 있어 로드 시 보정)
@@ -76,7 +76,7 @@ export function saveProgress(progress: PlayerProgress) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
 }
 
-// 트라이 횟수 +1
+// 행동 횟수 +1
 export function incrementTry(stage: number): PlayerProgress {
   const progress = loadProgress();
   const record = progress.stages[stage] ?? { status: 'playing' as StageStatus, tries: 0, wrongGuesses: 0, questions: [] };
@@ -86,7 +86,7 @@ export function incrementTry(stage: number): PlayerProgress {
   return progress;
 }
 
-// 단계 클리어 시 다음 단계 자동 해금
+// 단계 완료 시 다음 단계 자동 해금
 export function markStageSolved(stage: number): PlayerProgress {
   const progress = loadProgress();
   progress.stages[stage] = {
@@ -116,7 +116,7 @@ export function markStageFailed(stage: number): PlayerProgress {
   return progress;
 }
 
-// 질문 중복 판정 키: 같은 포트+같은 모드 재질문은 트라이 제외
+// 질문 중복 판정 키: 같은 포트+같은 모드 재질문은 행동 횟수에서 제외
 export function questionKey(q: QuestionRecord): string {
   return `${q.kind}:${q.portId}`;
 }
@@ -126,8 +126,8 @@ export function getStageQuestions(stage: number): QuestionRecord[] {
 }
 
 /**
- * 질문을 기록한다. 새 질문이면 트라이를 1 올리고 recorded=true,
- * 이미 물어본 질문이면 기록·트라이를 바꾸지 않고 recorded=false.
+ * 질문을 기록한다. 새 질문이면 행동 횟수를 1회 늘리고 recorded=true,
+ * 이미 물어본 질문이면 기록과 행동 횟수를 바꾸지 않고 recorded=false.
  */
 export function recordQuestion(
   stage: number,
@@ -148,7 +148,7 @@ export function recordQuestion(
   return { progress, recorded: true };
 }
 
-// 단계 다시 시작: 해당 단계 질문 기록만 지운다 (상태·트라이 누적은 유지)
+// 단계 다시 시작: 해당 단계 질문 기록만 지운다 (상태·누적 행동 횟수은 유지)
 export function clearStageQuestions(stage: number): PlayerProgress {
   const progress = loadProgress();
   if (progress.stages[stage]) {
