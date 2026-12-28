@@ -9,6 +9,7 @@ import {
   type QuestionKind,
   type Rotation,
 } from '@ssorapa/game-engine';
+import { Copy, Play } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { BoardCanvas, type PortMarkerInfo } from '../components/BoardCanvas';
 import { LightLogPanel, type LightLogEntry } from '../components/LightLogPanel';
@@ -237,11 +238,11 @@ export function MultiplayerRoomPage() {
 
   if (!profile) {
     return (
-      <div className="app-shell text-center space-y-3" style={{ paddingTop: 40 }}>
-        <p style={{ color: 'var(--muted)', fontSize: 14 }}>
-          멀티플레이 방에 참가하려면 로그인이 필요해요.
+      <div className="app-shell text-center space-y-4" style={{ paddingTop: 48 }}>
+        <p style={{ color: 'var(--muted)', fontSize: 15 }}>
+          멀티플레이 방에 입장하려면 로그인이 필요해요.
         </p>
-        <button type="button" onClick={() => setAuthModalOpen(true)} className="sg-btn gold">
+        <button type="button" onClick={() => setAuthModalOpen(true)} className="sg-btn primary">
           로그인 / 가입
         </button>
       </div>
@@ -250,7 +251,7 @@ export function MultiplayerRoomPage() {
 
   if (loading || !room) {
     return (
-      <div className="app-shell text-center" style={{ paddingTop: 40, color: 'var(--muted)' }}>
+      <div className="app-shell text-center" style={{ paddingTop: 48, color: 'var(--muted)', fontSize: 15 }}>
         방 정보를 불러오는 중...
       </div>
     );
@@ -264,17 +265,21 @@ export function MultiplayerRoomPage() {
       players.every((p) => p.user_id === room.host_id || p.is_ready);
 
     return (
-      <div className="app-shell space-y-4">
-        <div className="sg-panel space-y-3">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div>
-              <span style={{ fontSize: 12, color: 'var(--gold)', letterSpacing: 1.5 }}>
-                멀티플레이 대기실
-              </span>
-              <h1 style={{ margin: '2px 0 0', fontSize: 20, fontWeight: 700 }}>
-                초대 코드: <span style={{ fontFamily: 'monospace', color: 'var(--accent)' }}>{room.code}</span>
-              </h1>
+      <div className="app-shell">
+        <section className="sg-panel stage-status">
+          <div className="stage-status-content">
+            <h1 className="stage-title">
+              멀티플레이 대기실 <span className="diff">{DIFFICULTY_KO[room.difficulty]}</span>
+            </h1>
+            <div className="stage-status-metrics tabular-nums">
+              <span>초대 코드 <b className="room-code">{room.code}</b></span>
+              <span className="stage-status-mode">{MODE_KO[room.mode]}</span>
+              <span>{players.length}/{room.max_players}명</span>
+              <span>제출 기회 {room.max_wrong_guesses}회</span>
             </div>
+          </div>
+
+          <div className="stage-status-actions">
             <button
               type="button"
               onClick={async () => {
@@ -282,116 +287,91 @@ export function MultiplayerRoomPage() {
                 showToast('초대 코드가 복사됐어요!', 'success');
               }}
               className="sg-btn"
-              style={{ fontSize: 13, padding: '7px 12px' }}
+              aria-label="초대 코드 복사"
+              title="초대 코드 복사"
             >
-              📋 코드 복사
+              <Copy size={16} aria-hidden="true" />
+              <span>초대 코드 복사</span>
             </button>
           </div>
 
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
-            {DIFFICULTY_KO[room.difficulty]} · {MODE_KO[room.mode]} · {players.length}/
-            {room.max_players}명 · 제출 기회 {room.max_wrong_guesses}회
-          </p>
+          <div className="room-waiting-footer">
+            <ul className="room-players" aria-label="참가자">
+              {players.map((p) => (
+                <li key={p.id} className="room-player">
+                  <b className="room-player-seat">{p.seat_no}.</b>
+                  <span className="room-player-name" title={p.nickname}>{p.nickname}</span>
+                  <span
+                    className="room-player-state"
+                    data-ready={p.is_ready || p.user_id === room.host_id}
+                  >
+                    {p.user_id === room.host_id ? '방장' : p.is_ready ? '✓ 준비 완료' : '대기 중'}
+                  </span>
+                </li>
+              ))}
+            </ul>
 
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }} className="space-y-2">
-            {players.map((p) => (
-              <li
-                key={p.id}
-                className="flex items-center justify-between"
-                style={{
-                  background: 'var(--panel2)',
-                  border: '1px solid var(--line)',
-                  borderRadius: 10,
-                  padding: '10px 12px',
-                  fontSize: 14,
-                }}
-              >
-                <span>
-                  <b style={{ color: 'var(--gold)', marginRight: 6 }}>{p.seat_no}.</b>
-                  {p.nickname}
-                  {p.user_id === room.host_id && ' 👑'}
-                </span>
-                <span
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 700,
-                    color: p.is_ready || p.user_id === room.host_id ? 'var(--ok)' : 'var(--muted)',
+            <div className="room-waiting-actions">
+              {!isHost && myPlayer && (
+                <button
+                  type="button"
+                  className="sg-btn primary"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await multiplayerApi.toggleReady(room.id);
+                      await refreshBundle();
+                    } finally {
+                      setBusy(false);
+                    }
                   }}
                 >
-                  {p.user_id === room.host_id ? '방장' : p.is_ready ? '✓ 준비 완료' : '대기 중'}
-                </span>
-              </li>
-            ))}
-          </ul>
+                  {myPlayer.is_ready ? '준비 취소' : '✓ 준비 완료'}
+                </button>
+              )}
 
-          <div className="controls">
-            {!isHost && myPlayer && (
+              {isHost && (
+                <button
+                  type="button"
+                  className="sg-btn primary"
+                  disabled={!canStart || busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await multiplayerApi.startRoom(room.id);
+                      await refreshBundle();
+                    } catch (err) {
+                      showToast(err instanceof Error ? err.message : '시작에 실패했어요.', 'danger');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  <Play className="w-4 h-4" />
+                  {busy ? '문제 만드는 중...' : '경기 시작'}
+                </button>
+              )}
+
               <button
                 type="button"
+                className="sg-btn"
                 disabled={busy}
                 onClick={async () => {
                   setBusy(true);
                   try {
-                    await multiplayerApi.toggleReady(room.id);
-                    await refreshBundle();
+                    await multiplayerApi.leaveRoom(room.id);
+                    navigate('/multi');
                   } finally {
                     setBusy(false);
                   }
                 }}
-                style={{
-                  background: 'var(--gold)',
-                  color: '#241a08',
-                  borderColor: 'var(--gold)',
-                  fontWeight: 700,
-                }}
               >
-                {myPlayer.is_ready ? '준비 취소' : '✓ 준비 완료'}
+                나가기
               </button>
-            )}
-
-            {isHost && (
-              <button
-                type="button"
-                disabled={!canStart || busy}
-                onClick={async () => {
-                  setBusy(true);
-                  try {
-                    await multiplayerApi.startRoom(room.id);
-                    await refreshBundle();
-                  } catch (err) {
-                    showToast(err instanceof Error ? err.message : '시작에 실패했어요.', 'danger');
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-                style={{
-                  background: 'var(--gold)',
-                  color: '#241a08',
-                  borderColor: 'var(--gold)',
-                  fontWeight: 700,
-                }}
-              >
-                {busy ? '문제 생성 중...' : '▶ 게임 시작'}
-              </button>
-            )}
-
-            <button
-              type="button"
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  await multiplayerApi.leaveRoom(room.id);
-                  navigate('/multi');
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              나가기
-            </button>
+            </div>
           </div>
-        </div>
+        </section>
       </div>
     );
   }

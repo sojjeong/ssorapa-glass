@@ -5,6 +5,7 @@ import {
   type Difficulty,
   type GameMode,
 } from '@ssorapa/game-engine';
+import { RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { multiplayerApi, type RoomRow } from '../services/api';
 import { useAppStore } from '../store/useAppStore';
@@ -78,104 +79,102 @@ export function MultiplayerLobbyPage() {
   };
 
   return (
-    <div className="app-shell space-y-4">
+    <div className="app-shell multiplayer-lobby space-y-3 sm:space-y-4">
       <div>
         <h1 className="app-title">
-          <span className="sub">SSORAPA GLASS</span>
-          실시간 멀티플레이 (2~5명)
+          <span className="sub">쏘라파 글라스</span>
+          멀티플레이 (2~5명)
         </h1>
-        <p className="intro">
-          시스템이 숨겨 둔 스테인드글라스를 여러 명이 함께 추리해요. 차례대로 랜턴을 비추며
-          단서를 공유하고, 먼저 복원 설계도를 맞힌 사람이 승리합니다.
+        <p className="intro" style={{ marginBottom: 0 }}>
+          같은 창틀에 차례대로 빛을 비추고, 빛의 출구와 색깔을 단서로 공유해요.
+          스테인드 글라스 조각의 위치와 방향을 찾아 먼저 창을 복원하면 이겨요.
         </p>
       </div>
 
       {/* 새 방 만들기 */}
-      <form onSubmit={handleCreate} className="sg-panel space-y-3">
-        <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--gold)' }}>
+      <form onSubmit={handleCreate} className="sg-panel space-y-2.5">
+        <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: 'var(--accent)' }}>
           새 방 만들기
         </h2>
 
-        <div>
-          <label style={{ display: 'block', fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>
-            난이도
-          </label>
-          <div className="tabs" style={{ marginBottom: 0 }}>
-            {(['easy', 'medium', 'hard'] as Difficulty[]).map((d) => (
-              <button
-                key={d}
-                type="button"
-                className={difficulty === d ? 'on' : ''}
-                style={{ padding: '8px 4px', fontSize: 13 }}
-                onClick={() => setDifficulty(d)}
-              >
-                {DIFFICULTY_KO[d]}
-              </button>
-            ))}
+        <div className="room-create-fields">
+          <div className="room-create-field">
+            <span className="room-field-label" id="room-difficulty">난이도</span>
+            <div className="tabs" role="group" aria-labelledby="room-difficulty">
+              {(['easy', 'medium', 'hard'] as Difficulty[]).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  className={difficulty === d ? 'on' : ''}
+                  aria-pressed={difficulty === d}
+                  onClick={() => setDifficulty(d)}
+                >
+                  {DIFFICULTY_KO[d]}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
 
-        <div>
-          <label style={{ display: 'block', fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>
-            조각 세트
-          </label>
-          <select
-            value={mode}
-            onChange={(e) => setMode(e.target.value as GameMode)}
-            className="sg-input"
-          >
-            {(['basic', 'crystal', 'obsidian', 'both'] as GameMode[]).map((m) => (
-              <option key={m} value={m}>
-                {MODE_KO[m]}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label style={{ display: 'block', fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>
-            최대 인원 ({maxPlayers}명)
-          </label>
-          <div className="tabs" style={{ marginBottom: 0 }}>
-            {[2, 3, 4, 5].map((n) => (
-              <button
-                key={n}
-                type="button"
-                className={maxPlayers === n ? 'on' : ''}
-                style={{ padding: '8px 4px', fontSize: 13 }}
-                onClick={() => setMaxPlayers(n)}
-              >
-                {n}명
-              </button>
-            ))}
+          <div className="room-create-field">
+            <span className="room-field-label" id="room-max-players">최대 인원</span>
+            <div className="tabs" role="group" aria-labelledby="room-max-players">
+              {[2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className={maxPlayers === n ? 'on' : ''}
+                  aria-pressed={maxPlayers === n}
+                  onClick={() => setMaxPlayers(n)}
+                >
+                  {n}명
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
 
-        <button type="submit" disabled={busy} className="submit" style={{ marginTop: 4 }}>
-          {busy ? '생성 중...' : '방 만들고 초대 코드 받기'}
-        </button>
+          <div className="room-create-field">
+            <label className="room-field-label" htmlFor="room-piece-set">조각 세트</label>
+            <select
+              id="room-piece-set"
+              value={mode}
+              onChange={(e) => setMode(e.target.value as GameMode)}
+              className="sg-input"
+            >
+              {(['basic', 'crystal', 'obsidian', 'both'] as GameMode[]).map((m) => (
+                <option key={m} value={m}>
+                  {MODE_KO[m]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <button type="submit" disabled={busy} className="sg-btn primary">
+            {busy ? '생성 중...' : '방 만들고 초대 코드 받기'}
+          </button>
+        </div>
       </form>
 
       {/* 초대 코드로 입장 */}
-      <div className="sg-panel space-y-2">
-        <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--gold)' }}>
+      <div className="sg-panel room-join">
+        <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: 'var(--accent)' }}>
           초대 코드로 입장
         </h2>
-        <div className="flex gap-2">
+        <div className="room-join-controls">
           <input
             type="text"
             value={joinCode}
             onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
             placeholder="6자리 코드 (예: K8M4QX)"
             maxLength={8}
+            aria-label="초대 코드"
             className="sg-input uppercase font-bold tracking-wider"
           />
           <button
             type="button"
             disabled={busy}
             onClick={() => handleJoin(joinCode)}
-            className="sg-btn gold"
-            style={{ flexShrink: 0, padding: '9px 18px' }}
+            className="sg-btn primary shrink-0"
+            style={{ padding: '10px 20px' }}
           >
             입장
           </button>
@@ -183,9 +182,9 @@ export function MultiplayerLobbyPage() {
       </div>
 
       {/* 대기 중인 방 목록 */}
-      <div className="sg-panel space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--gold)' }}>
+      <div className="sg-panel space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: 'var(--accent)' }}>
             대기 중인 방 ({rooms.length})
           </h2>
           <button
@@ -193,35 +192,38 @@ export function MultiplayerLobbyPage() {
             onClick={loadRooms}
             disabled={loading}
             className="sg-btn"
-            style={{ padding: '5px 10px', fontSize: 12 }}
+            style={{ padding: '6px 12px', minHeight: 36, fontSize: 13.5 }}
           >
-            {loading ? '불러오는 중...' : '↻ 새로고침'}
+            <RefreshCw className={`w-4 h-4${loading ? ' animate-spin' : ''}`} />
+            {loading ? '불러오는 중...' : '새로고침'}
           </button>
         </div>
 
         {rooms.length === 0 ? (
-          <p style={{ margin: '10px 0 4px', fontSize: 13, color: 'var(--muted)' }}>
+          <p style={{ margin: 0, fontSize: 14, color: 'var(--muted)' }}>
             현재 대기 중인 방이 없어요. 새 방을 만들어 보세요!
           </p>
         ) : (
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }} className="space-y-2">
+          <ul className="m-0 list-none space-y-1.5 p-0">
             {rooms.map((r) => (
               <li
                 key={r.id}
-                className="flex items-center justify-between gap-2"
+                className="flex items-center justify-between gap-3"
                 style={{
                   background: 'var(--panel2)',
                   border: '1px solid var(--line)',
                   borderRadius: 10,
-                  padding: '10px 12px',
+                  padding: '6px 8px',
                 }}
               >
                 <div className="min-w-0">
-                  <div style={{ fontSize: 14, fontWeight: 700 }} className="truncate">
+                  <div style={{ fontSize: 15.5, fontWeight: 700 }} className="truncate">
                     {r.hostNickname}님의 방{' '}
-                    <span style={{ color: 'var(--gold)', fontFamily: 'monospace' }}>#{r.code}</span>
+                    <span style={{ color: 'var(--accent)', fontFamily: 'monospace' }}>
+                      #{r.code}
+                    </span>
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--muted)' }}>
+                  <div style={{ fontSize: 13.5, color: 'var(--muted)', marginTop: 2 }}>
                     {DIFFICULTY_KO[r.difficulty]} · {MODE_KO[r.mode]} · {r.playerCount}/
                     {r.max_players}명
                   </div>
@@ -230,10 +232,9 @@ export function MultiplayerLobbyPage() {
                   type="button"
                   disabled={busy || r.playerCount >= r.max_players}
                   onClick={() => handleJoin(r.code)}
-                  className="sg-btn gold"
-                  style={{ padding: '7px 12px', fontSize: 13, flexShrink: 0 }}
+                  className="sg-btn primary shrink-0"
                 >
-                  참가
+                  입장
                 </button>
               </li>
             ))}

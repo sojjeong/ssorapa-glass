@@ -162,7 +162,7 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({ error: '대기 중인 방만 시작할 수 있습니다.' }, 400);
       }
       if (action === 'rematch' && room.status !== 'finished') {
-        return jsonResponse({ error: '종료된 방만 재경기를 시작할 수 있습니다.' }, 400);
+        return jsonResponse({ error: '현재 경기가 끝나야 새 경기를 시작할 수 있습니다.' }, 400);
       }
 
       const { data: players } = await admin
@@ -200,7 +200,7 @@ Deno.serve(async (req: Request) => {
         .update({ wrong_guesses: 0 })
         .eq('room_id', roomId);
 
-      // 이전 라운드 개인 추리 시트 초기화
+      // 이전 경기 개인 복원 설계도 초기화
       const playerIds = players.map((p) => p.id);
       await admin
         .from('room_player_drafts')
