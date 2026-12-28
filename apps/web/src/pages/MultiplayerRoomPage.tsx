@@ -9,22 +9,11 @@ import {
   type QuestionKind,
   type Rotation,
 } from '@ssorapa/game-engine';
-import {
-  Check,
-  Copy,
-  Crown,
-  Eye,
-  Flashlight,
-  Heart,
-  LogOut,
-  PencilRuler,
-  Play,
-  RotateCcw,
-} from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { BoardCanvas, type PortMarkerInfo } from '../components/BoardCanvas';
 import { LightLogPanel, type LightLogEntry } from '../components/LightLogPanel';
 import { PieceTray } from '../components/PieceTray';
+import { RulesDetails } from '../components/RulesDetails';
 import { supabase } from '../lib/supabase';
 import {
   multiplayerApi,
@@ -64,7 +53,7 @@ export function MultiplayerRoomPage() {
     try {
       const bundle = await multiplayerApi.fetchRoomBundle(code, profile.id);
       if (!bundle) {
-        showToast('존재하지 않는 방입니다.', 'danger');
+        showToast('존재하지 않는 방이에요.', 'danger');
         navigate('/multi');
         return;
       }
@@ -81,7 +70,7 @@ export function MultiplayerRoomPage() {
         setGuessMap(map);
       }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : '방 상태를 불러오지 못했습니다.', 'danger');
+      showToast(err instanceof Error ? err.message : '방 상태를 불러오지 못했어요.', 'danger');
     } finally {
       setLoading(false);
     }
@@ -95,7 +84,7 @@ export function MultiplayerRoomPage() {
     refreshBundle();
   }, [profile, refreshBundle]);
 
-  // Supabase Realtime 구독 (rooms, room_players, room_actions)
+  // Supabase Realtime 구독
   useEffect(() => {
     if (!room?.id) return;
     const channel = supabase
@@ -142,7 +131,7 @@ export function MultiplayerRoomPage() {
     [room],
   );
   const nickByUserId = useMemo(
-    () => Object.fromEntries(players.map((p) => [p.user_id, p.nickname ?? '장인'])),
+    () => Object.fromEntries(players.map((p) => [p.user_id, p.nickname ?? '참가자'])),
     [players],
   );
 
@@ -179,7 +168,7 @@ export function MultiplayerRoomPage() {
       await multiplayerApi.ask(room.id, beamKind, portId);
       await refreshBundle();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : '질문 처리에 실패했습니다.', 'danger');
+      showToast(err instanceof Error ? err.message : '질문 처리에 실패했어요.', 'danger');
     } finally {
       setBusy(false);
     }
@@ -188,22 +177,25 @@ export function MultiplayerRoomPage() {
   const handleSubmit = async () => {
     if (!room || !isMyTurn || busy) return;
     if (guessMap.size < pieceIds.length) {
-      setFeedback(`모든 조각(${pieceIds.length}개)을 배치한 뒤 제출해 주세요.`);
+      setFeedback(
+        `아직 ${pieceIds.length - guessMap.size}조각이 배치되지 않았어요. ${pieceIds.length}조각을 모두 놓아야 제출할 수 있어요.`,
+      );
       return;
     }
+    if (!confirm('설계도를 제출할까요? 내 차례가 소모됩니다.')) return;
     setBusy(true);
     try {
       const res = await multiplayerApi.submit(room.id, [...guessMap.values()]);
       if (res.isCorrect) {
-        showToast('🎉 정답을 맞혀 승리했습니다!', 'success');
+        showToast('🎉 정답을 맞혀 승리했어요!', 'success');
       } else if (res.remainingAttempts === 0) {
-        showToast('제출 기회를 모두 소진해 관전 모드로 전환되었습니다.', 'danger');
+        showToast('제출 기회를 모두 써서 관전 모드로 전환됐어요.', 'danger');
       } else {
-        showToast(`오답입니다! 남은 제출 기회: ${res.remainingAttempts}회`, 'danger');
+        showToast(`오답이에요! 남은 제출 기회: ${res.remainingAttempts}회`, 'danger');
       }
       await refreshBundle();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : '제출에 실패했습니다.', 'danger');
+      showToast(err instanceof Error ? err.message : '제출에 실패했어요.', 'danger');
     } finally {
       setBusy(false);
     }
@@ -235,7 +227,7 @@ export function MultiplayerRoomPage() {
       actions.map((a, idx) => ({
         id: a.id,
         index: idx + 1,
-        actorName: nickByUserId[a.actor_id] ?? '장인',
+        actorName: nickByUserId[a.actor_id] ?? '참가자',
         kind: a.kind,
         portId: a.port_id,
         exitId: a.exit_id,
@@ -250,16 +242,12 @@ export function MultiplayerRoomPage() {
 
   if (!profile) {
     return (
-      <div className="max-w-lg mx-auto px-4 py-10 text-center space-y-3">
-        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-          멀티플레이 방에 참가하려면 로그인이 필요합니다.
+      <div className="app-shell text-center space-y-3" style={{ paddingTop: 40 }}>
+        <p style={{ color: 'var(--muted)', fontSize: 14 }}>
+          멀티플레이 방에 참가하려면 로그인이 필요해요.
         </p>
-        <button
-          type="button"
-          onClick={() => setAuthModalOpen(true)}
-          className="btn-primary px-5 py-2.5 rounded-xl text-sm font-bold"
-        >
-          로그인 / 간편 가입
+        <button type="button" onClick={() => setAuthModalOpen(true)} className="sg-btn gold">
+          로그인 / 가입
         </button>
       </div>
     );
@@ -267,7 +255,7 @@ export function MultiplayerRoomPage() {
 
   if (loading || !room) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-12 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+      <div className="app-shell text-center" style={{ paddingTop: 40, color: 'var(--muted)' }}>
         방 정보를 불러오는 중...
       </div>
     );
@@ -281,77 +269,67 @@ export function MultiplayerRoomPage() {
       players.every((p) => p.user_id === room.host_id || p.is_ready);
 
     return (
-      <div className="max-w-2xl mx-auto px-3 sm:px-5 py-6 space-y-4">
-        <div className="surface-card p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="app-shell space-y-4">
+        <div className="sg-panel space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <div>
-              <div className="text-xs font-semibold" style={{ color: 'var(--accent-gold)' }}>
-                실시간 멀티플레이 대기실
-              </div>
-              <h1 className="font-display text-xl font-bold flex items-center gap-2">
-                초대 코드: <span className="font-mono tracking-wider">{room.code}</span>
+              <span style={{ fontSize: 12, color: 'var(--gold)', letterSpacing: 1.5 }}>
+                멀티플레이 대기실
+              </span>
+              <h1 style={{ margin: '2px 0 0', fontSize: 20, fontWeight: 700 }}>
+                초대 코드: <span style={{ fontFamily: 'monospace', color: 'var(--accent)' }}>{room.code}</span>
               </h1>
             </div>
             <button
               type="button"
               onClick={async () => {
                 await navigator.clipboard.writeText(room.code);
-                showToast('초대 코드가 복사되었습니다!', 'success');
+                showToast('초대 코드가 복사됐어요!', 'success');
               }}
-              className="btn-subtle px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1"
+              className="sg-btn"
+              style={{ fontSize: 13, padding: '7px 12px' }}
             >
-              <Copy className="w-3.5 h-3.5" /> 코드 복사
+              📋 코드 복사
             </button>
           </div>
 
-          <div className="flex flex-wrap gap-2 text-xs">
-            <span className="px-2.5 py-1 rounded-full" style={{ backgroundColor: 'var(--bg-subtle)' }}>
-              난이도: <strong>{DIFFICULTY_KO[room.difficulty]}</strong>
-            </span>
-            <span className="px-2.5 py-1 rounded-full" style={{ backgroundColor: 'var(--bg-subtle)' }}>
-              모드: <strong>{MODE_KO[room.mode]}</strong>
-            </span>
-            <span className="px-2.5 py-1 rounded-full tabular-nums" style={{ backgroundColor: 'var(--bg-subtle)' }}>
-              인원: <strong>{players.length}/{room.max_players}명</strong>
-            </span>
-            <span className="px-2.5 py-1 rounded-full" style={{ backgroundColor: 'var(--bg-subtle)' }}>
-              제출 기회: <strong>1인당 {room.max_wrong_guesses}회</strong>
-            </span>
-          </div>
+          <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
+            {DIFFICULTY_KO[room.difficulty]} · {MODE_KO[room.mode]} · {players.length}/
+            {room.max_players}명 · 제출 기회 {room.max_wrong_guesses}회
+          </p>
 
-          <ul className="space-y-2">
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }} className="space-y-2">
             {players.map((p) => (
               <li
                 key={p.id}
-                className="flex items-center justify-between p-3 rounded-xl border"
-                style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}
+                className="flex items-center justify-between"
+                style={{
+                  background: 'var(--panel2)',
+                  border: '1px solid var(--line)',
+                  borderRadius: 10,
+                  padding: '10px 12px',
+                  fontSize: 14,
+                }}
               >
-                <div className="flex items-center gap-2">
-                  <span
-                    className="w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center tabular-nums"
-                    style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--accent-primary)' }}
-                  >
-                    {p.seat_no}
-                  </span>
-                  <span className="font-bold text-sm">{p.nickname}</span>
-                  {p.user_id === room.host_id && (
-                    <Crown className="w-4 h-4" style={{ color: 'var(--accent-gold)' }} />
-                  )}
-                </div>
+                <span>
+                  <b style={{ color: 'var(--gold)', marginRight: 6 }}>{p.seat_no}.</b>
+                  {p.nickname}
+                  {p.user_id === room.host_id && ' 👑'}
+                </span>
                 <span
-                  className="text-xs font-bold px-2.5 py-1 rounded-full"
                   style={{
-                    backgroundColor: p.is_ready ? 'var(--status-success-bg)' : 'var(--bg-surface)',
-                    color: p.is_ready ? 'var(--status-success)' : 'var(--text-muted)',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    color: p.is_ready || p.user_id === room.host_id ? 'var(--ok)' : 'var(--muted)',
                   }}
                 >
-                  {p.user_id === room.host_id ? '방장' : p.is_ready ? '준비 완료' : '대기 중'}
+                  {p.user_id === room.host_id ? '방장' : p.is_ready ? '✓ 준비 완료' : '대기 중'}
                 </span>
               </li>
             ))}
           </ul>
 
-          <div className="flex flex-wrap gap-2 pt-2">
+          <div className="controls">
             {!isHost && myPlayer && (
               <button
                 type="button"
@@ -365,10 +343,14 @@ export function MultiplayerRoomPage() {
                     setBusy(false);
                   }
                 }}
-                className="btn-primary flex-1 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5"
+                style={{
+                  background: 'var(--gold)',
+                  color: '#241a08',
+                  borderColor: 'var(--gold)',
+                  fontWeight: 700,
+                }}
               >
-                <Check className="w-4 h-4" />
-                {myPlayer.is_ready ? '준비 취소' : '준비 완료'}
+                {myPlayer.is_ready ? '준비 취소' : '✓ 준비 완료'}
               </button>
             )}
 
@@ -382,15 +364,19 @@ export function MultiplayerRoomPage() {
                     await multiplayerApi.startRoom(room.id);
                     await refreshBundle();
                   } catch (err) {
-                    showToast(err instanceof Error ? err.message : '시작 실패', 'danger');
+                    showToast(err instanceof Error ? err.message : '시작에 실패했어요.', 'danger');
                   } finally {
                     setBusy(false);
                   }
                 }}
-                className="btn-primary flex-1 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 disabled:opacity-45"
+                style={{
+                  background: 'var(--gold)',
+                  color: '#241a08',
+                  borderColor: 'var(--gold)',
+                  fontWeight: 700,
+                }}
               >
-                <Play className="w-4 h-4" />
-                {busy ? '문제 생성 중...' : '게임 시작 (시스템 자동 출제)'}
+                {busy ? '문제 생성 중...' : '▶ 게임 시작'}
               </button>
             )}
 
@@ -406,9 +392,8 @@ export function MultiplayerRoomPage() {
                   setBusy(false);
                 }
               }}
-              className="btn-subtle px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-1"
             >
-              <LogOut className="w-4 h-4" /> 나가기
+              나가기
             </button>
           </div>
         </div>
@@ -418,273 +403,238 @@ export function MultiplayerRoomPage() {
 
   // 게임 진행 및 종료 뷰
   const currentTurnPlayer = players.find((p) => p.seat_no === room.current_turn_seat);
+  const hintText =
+    mode === 'beam'
+      ? beamKind === 'beam-exit'
+        ? '가장자리 숫자·알파벳을 탭하면 빛이 나가는 위치와 색을 알려줍니다.'
+        : '가장자리 숫자·알파벳을 탭하면 빛이 반사된 횟수만 알려줍니다.'
+      : '조각을 고르고 회전·뒤집은 뒤, 보드 칸을 탭해 배치하세요. 조각의 왼쪽 위가 탭한 칸에 맞춰집니다.';
 
   return (
-    <div className="max-w-6xl mx-auto px-3 sm:px-5 py-4 space-y-4">
-      {/* 참가자 & 턴 순서 바 */}
-      <section className="surface-card p-3 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-bold">
-            방 #{room.code} · 라운드 {room.round_no} ({DIFFICULTY_KO[room.difficulty]} · {MODE_KO[room.mode]})
-          </span>
-          <span className="font-semibold" style={{ color: 'var(--accent-primary)' }}>
+    <div className="app-shell">
+      <h1 className="app-title">
+        <span className="sub">
+          MULTIPLAY · #{room.code} · ROUND {room.round_no}
+        </span>
+        실시간 복원 대결
+      </h1>
+      <p className="stage-title">
+        {MODE_KO[room.mode]} <span className="diff">{DIFFICULTY_KO[room.difficulty]}</span>
+      </p>
+
+      {/* 참가자 & 차례 상태 */}
+      <div className="sg-panel mb-3 space-y-2">
+        <div className="flex items-center justify-between text-sm">
+          <span style={{ color: 'var(--gold)', fontWeight: 700 }}>
             {room.status === 'finished'
               ? room.winner_id
-                ? `🏆 승자: ${nickByUserId[room.winner_id]}`
+                ? `🎉 승자: ${nickByUserId[room.winner_id]}`
                 : '전원 기회 소진 — 무승부 종료'
               : isMyTurn
-                ? '✨ 나의 차례입니다!'
+                ? '✨ 내 차례예요!'
                 : isSpectator
                   ? '👀 관전 모드 (제출 기회 소진)'
                   : `${currentTurnPlayer?.nickname ?? ''}님의 차례...`}
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {players.map((p) => {
             const rem = Math.max(0, room.max_wrong_guesses - p.wrong_guesses);
             const activeTurn = room.status === 'playing' && room.current_turn_seat === p.seat_no;
-            const out = rem === 0;
             return (
               <div
                 key={p.id}
-                className="p-2 rounded-xl border flex flex-col gap-1"
                 style={{
-                  backgroundColor: activeTurn ? 'var(--bg-board-hover)' : 'var(--bg-subtle)',
-                  borderColor: activeTurn ? 'var(--accent-primary)' : 'var(--border-subtle)',
-                  opacity: out ? 0.6 : 1,
+                  flex: '1 1 95px',
+                  background: activeTurn ? '#3d2f14' : 'var(--panel2)',
+                  border: `1px solid ${activeTurn ? 'var(--gold)' : 'var(--line)'}`,
+                  borderRadius: 10,
+                  padding: '6px 8px',
+                  fontSize: 12,
+                  opacity: rem === 0 ? 0.55 : 1,
                 }}
               >
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span className="truncate">
-                    {p.seat_no}. {p.nickname}
-                  </span>
-                  {room.winner_id === p.user_id && (
-                    <Crown className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-gold)' }} />
-                  )}
+                <div style={{ fontWeight: 700 }} className="truncate">
+                  {p.seat_no}. {p.nickname} {room.winner_id === p.user_id ? '👑' : ''}
                 </div>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="inline-flex items-center gap-0.5">
-                    {Array.from({ length: room.max_wrong_guesses }, (_, i) => (
-                      <Heart
-                        key={i}
-                        className="w-3 h-3"
-                        fill={i < rem ? 'var(--status-danger)' : 'transparent'}
-                        style={{ color: i < rem ? 'var(--status-danger)' : 'var(--border-strong)' }}
-                      />
-                    ))}
-                  </span>
-                  {out && (
-                    <span className="inline-flex items-center gap-0.5 font-semibold" style={{ color: 'var(--text-muted)' }}>
-                      <Eye className="w-3 h-3" /> 관전
-                    </span>
-                  )}
+                <div style={{ color: 'var(--muted)', fontSize: 11 }}>
+                  {rem === 0 ? '관전' : `기회 ${rem}/${room.max_wrong_guesses}`}
                 </div>
               </div>
             );
           })}
         </div>
-      </section>
+      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="lg:col-span-7 space-y-3">
-          {room.status === 'playing' && (
-            <>
-              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl surface-card">
-                <button
-                  type="button"
-                  onClick={() => setMode('beam')}
-                  className="flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs sm:text-sm font-bold"
-                  style={{
-                    backgroundColor: mode === 'beam' ? 'var(--accent-primary)' : 'transparent',
-                    color: mode === 'beam' ? 'var(--text-inverse)' : 'var(--text-secondary)',
-                  }}
-                >
-                  <Flashlight className="w-4 h-4" /> 랜턴 비추기 {isMyTurn ? '(내 차례)' : ''}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode('design')}
-                  className="flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs sm:text-sm font-bold"
-                  style={{
-                    backgroundColor: mode === 'design' ? 'var(--accent-primary)' : 'transparent',
-                    color: mode === 'design' ? 'var(--text-inverse)' : 'var(--text-secondary)',
-                  }}
-                >
-                  <PencilRuler className="w-4 h-4" /> 개인 추리 시트 ({guessMap.size}/{pieceIds.length})
-                </button>
-              </div>
-
-              {mode === 'beam' && (
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setBeamKind('beam-exit')}
-                    className="py-2 rounded-xl text-xs font-semibold border"
-                    style={{
-                      backgroundColor: beamKind === 'beam-exit' ? 'var(--bg-board-hover)' : 'var(--bg-surface)',
-                      borderColor: beamKind === 'beam-exit' ? 'var(--accent-gold)' : 'var(--border-subtle)',
-                    }}
-                  >
-                    ① 나가는 위치·색 묻기
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBeamKind('beam-bounce')}
-                    className="py-2 rounded-xl text-xs font-semibold border"
-                    style={{
-                      backgroundColor: beamKind === 'beam-bounce' ? 'var(--bg-board-hover)' : 'var(--bg-surface)',
-                      borderColor: beamKind === 'beam-bounce' ? 'var(--accent-gold)' : 'var(--border-subtle)',
-                    }}
-                  >
-                    ② 반사 횟수 묻기
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-
-          {feedback && (
-            <div
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold"
-              style={{ backgroundColor: 'var(--status-danger-bg)', color: 'var(--status-danger)' }}
+      {room.status === 'playing' && (
+        <>
+          <div className="tabs" role="tablist">
+            <button
+              type="button"
+              className={mode === 'beam' ? 'on' : ''}
+              onClick={() => setMode('beam')}
             >
-              {feedback}
-            </div>
-          )}
+              🔦 랜턴 비추기 {isMyTurn ? '(내 차례)' : ''}
+            </button>
+            <button
+              type="button"
+              className={mode === 'design' ? 'on' : ''}
+              onClick={() => setMode('design')}
+            >
+              ✏️ 설계도
+            </button>
+          </div>
 
-          <BoardCanvas
-            guessPieces={[...guessMap.values()]}
-            solutionPieces={solution}
-            selectedPieceId={selectedPieceId}
-            mode={mode}
-            portMarkers={portMarkers}
-            lastInPort={lastQuestion?.port_id ?? null}
-            lastOutPort={lastQuestion?.kind === 'beam-exit' ? lastQuestion.exit_id : null}
-            disabledPorts={!isMyTurn || busy || room.status !== 'playing'}
-            disabledCells={mode !== 'design' || room.status !== 'playing'}
-            onPortClick={handlePortClick}
-            onCellClick={(c, r) => placeSelected(c, r)}
-          />
-
-          {room.status === 'playing' && mode === 'design' && (
-            <div className="space-y-2.5">
-              <PieceTray
-                pieceIds={pieceIds}
-                guessMap={guessMap}
-                selectedPieceId={selectedPieceId}
-                selRot={selRot}
-                selFlip={selFlip}
-                onSelectPiece={(id) => {
-                  setSelectedPieceId(id);
-                  const cur = guessMap.get(id);
-                  setSelRot(cur?.rot ?? 0);
-                  setSelFlip(cur?.flip ?? false);
-                }}
-                onRotate={() => {
-                  const nextRot = ((selRot + 1) % 4) as Rotation;
-                  const cur = guessMap.get(selectedPieceId);
-                  if (cur) {
-                    if (placeSelected(cur.x, cur.y, nextRot, selFlip)) setSelRot(nextRot);
-                  } else setSelRot(nextRot);
-                }}
-                onFlip={() => {
-                  const nextFlip = !selFlip;
-                  const cur = guessMap.get(selectedPieceId);
-                  if (cur) {
-                    if (placeSelected(cur.x, cur.y, selRot, nextFlip)) setSelFlip(nextFlip);
-                  } else setSelFlip(nextFlip);
-                }}
-                onRemove={() => {
-                  const next = new Map(guessMap);
-                  next.delete(selectedPieceId);
-                  setGuessMap(next);
-                  scheduleDraftSave(next);
-                }}
-                onNudge={(dx, dy) => {
-                  const cur = guessMap.get(selectedPieceId);
-                  if (cur) placeSelected(cur.x + dx, cur.y + dy);
-                }}
-              />
+          {mode === 'beam' && (
+            <div className="subtabs">
               <button
                 type="button"
-                disabled={!isMyTurn || busy}
-                onClick={handleSubmit}
-                className="btn-primary w-full py-3 rounded-xl text-sm font-bold disabled:opacity-45"
+                className={beamKind === 'beam-exit' ? 'on' : ''}
+                onClick={() => setBeamKind('beam-exit')}
               >
-                {!isMyTurn
-                  ? isSpectator
-                    ? '관전 모드 — 제출 불가'
-                    : '내 차례가 되면 제출할 수 있습니다'
-                  : busy
-                    ? '채점 중...'
-                    : '복원 설계도 제출 (내 차례 소모)'}
+                나가는 위치·색 묻기
+              </button>
+              <button
+                type="button"
+                className={beamKind === 'beam-bounce' ? 'on' : ''}
+                onClick={() => setBeamKind('beam-bounce')}
+              >
+                반사 횟수 묻기
               </button>
             </div>
           )}
 
-          {room.status === 'finished' && (
-            <div className="surface-card p-4 space-y-3">
-              <h2 className="font-display text-base font-bold">
-                라운드 {room.round_no} 종료 — 정답 배치 공개
-              </h2>
-              {submissions.length > 0 && (
-                <div className="space-y-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                  <div className="font-bold">참가자 제출 이력</div>
-                  {submissions.map((s) => (
-                    <div key={s.id} className="flex justify-between">
-                      <span>
-                        {nickByUserId[s.user_id] ?? '장인'} ({s.attempt_index}번째 시도)
-                      </span>
-                      <span
-                        className="font-bold"
-                        style={{
-                          color: s.is_correct ? 'var(--status-success)' : 'var(--status-danger)',
-                        }}
-                      >
-                        {s.is_correct ? '정답!' : '오답'}
-                      </span>
-                    </div>
-                  ))}
+          <p className="hint">{hintText}</p>
+        </>
+      )}
+
+      <BoardCanvas
+        guessPieces={[...guessMap.values()]}
+        solutionPieces={solution}
+        selectedPieceId={selectedPieceId}
+        mode={mode}
+        portMarkers={portMarkers}
+        lastInPort={lastQuestion?.port_id ?? null}
+        lastOutPort={lastQuestion?.kind === 'beam-exit' ? lastQuestion.exit_id : null}
+        disabledPorts={!isMyTurn || busy || room.status !== 'playing'}
+        disabledCells={mode !== 'design' || room.status !== 'playing'}
+        onPortClick={handlePortClick}
+        onCellClick={(c, r) => placeSelected(c, r)}
+      />
+
+      {feedback && <div className="answer">{feedback}</div>}
+
+      {room.status === 'playing' && mode === 'design' && (
+        <section>
+          <PieceTray
+            pieceIds={pieceIds}
+            guessMap={guessMap}
+            selectedPieceId={selectedPieceId}
+            selRot={selRot}
+            selFlip={selFlip}
+            onSelectPiece={(id) => {
+              setSelectedPieceId(id);
+              const cur = guessMap.get(id);
+              setSelRot(cur?.rot ?? 0);
+              setSelFlip(cur?.flip ?? false);
+            }}
+            onRotate={() => {
+              const nextRot = ((selRot + 1) % 4) as Rotation;
+              const cur = guessMap.get(selectedPieceId);
+              if (cur) {
+                if (placeSelected(cur.x, cur.y, nextRot, selFlip)) setSelRot(nextRot);
+              } else setSelRot(nextRot);
+            }}
+            onFlip={() => {
+              const nextFlip = !selFlip;
+              const cur = guessMap.get(selectedPieceId);
+              if (cur) {
+                if (placeSelected(cur.x, cur.y, selRot, nextFlip)) setSelFlip(nextFlip);
+              } else setSelFlip(nextFlip);
+            }}
+            onRemove={() => {
+              const next = new Map(guessMap);
+              next.delete(selectedPieceId);
+              setGuessMap(next);
+              scheduleDraftSave(next);
+            }}
+            onNudge={(dx, dy) => {
+              const cur = guessMap.get(selectedPieceId);
+              if (cur) placeSelected(cur.x + dx, cur.y + dy);
+            }}
+          />
+          <button
+            type="button"
+            disabled={!isMyTurn || busy}
+            onClick={handleSubmit}
+            className="submit"
+          >
+            {!isMyTurn
+              ? isSpectator
+                ? '관전 모드 — 제출 불가'
+                : '내 차례가 되면 제출할 수 있어요'
+              : busy
+                ? '채점 중...'
+                : '복원 설계도 제출'}
+          </button>
+        </section>
+      )}
+
+      {room.status === 'finished' && (
+        <div className={`result ${room.winner_id === profile.id ? 'win' : 'lose'}`}>
+          <div>
+            <b>라운드 {room.round_no} 종료!</b> 점선으로 표시된 조각이 정답 배치예요.
+          </div>
+          {submissions.length > 0 && (
+            <div style={{ fontSize: 13, marginTop: 8, color: 'var(--ink)' }}>
+              {submissions.map((s) => (
+                <div key={s.id} className="flex justify-between">
+                  <span>
+                    {nickByUserId[s.user_id] ?? '참가자'} ({s.attempt_index}번째 제출)
+                  </span>
+                  <span style={{ color: s.is_correct ? 'var(--ok)' : 'var(--danger)', fontWeight: 700 }}>
+                    {s.is_correct ? '정답!' : '오답'}
+                  </span>
                 </div>
-              )}
-              <div className="flex gap-2">
-                {isHost && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={async () => {
-                      setBusy(true);
-                      try {
-                        await multiplayerApi.rematchRoom(room.id);
-                        await refreshBundle();
-                      } catch (err) {
-                        showToast(err instanceof Error ? err.message : '재경기 시작 실패', 'danger');
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                    className="btn-primary flex-1 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5"
-                  >
-                    <RotateCcw className="w-4 h-4" /> 새 라운드 재경기
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => navigate('/multi')}
-                  className="btn-subtle px-4 py-2.5 rounded-xl text-sm font-semibold"
-                >
-                  로비로
-                </button>
-              </div>
+              ))}
             </div>
           )}
+          <div className="controls" style={{ marginTop: 10 }}>
+            {isHost && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    await multiplayerApi.rematchRoom(room.id);
+                    await refreshBundle();
+                  } catch (err) {
+                    showToast(err instanceof Error ? err.message : '재경기 시작 실패', 'danger');
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                style={{
+                  background: 'var(--gold)',
+                  color: '#241a08',
+                  borderColor: 'var(--gold)',
+                  fontWeight: 700,
+                }}
+              >
+                ↻ 새 라운드 시작
+              </button>
+            )}
+            <button type="button" onClick={() => navigate('/multi')}>
+              로비로 돌아가기
+            </button>
+          </div>
         </div>
+      )}
 
-        <div className="lg:col-span-5">
-          <LightLogPanel entries={logEntries} title="실시간 공유 기록표" />
-        </div>
-      </div>
+      <LightLogPanel entries={logEntries} title="기록" />
+      <RulesDetails />
     </div>
   );
 }

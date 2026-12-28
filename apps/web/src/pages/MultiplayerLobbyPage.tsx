@@ -5,7 +5,6 @@ import {
   type Difficulty,
   type GameMode,
 } from '@ssorapa/game-engine';
-import { ArrowRight, PlusCircle, RefreshCw, Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { multiplayerApi, type RoomRow } from '../services/api';
 import { useAppStore } from '../store/useAppStore';
@@ -30,7 +29,7 @@ export function MultiplayerLobbyPage() {
       const list = await multiplayerApi.listWaitingRooms();
       setRooms(list);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : '방 목록을 불러오지 못했습니다.', 'danger');
+      showToast(err instanceof Error ? err.message : '방 목록을 불러오지 못했어요.', 'danger');
     } finally {
       setLoading(false);
     }
@@ -51,7 +50,7 @@ export function MultiplayerLobbyPage() {
       const room = await multiplayerApi.createRoom(difficulty, mode, maxPlayers);
       navigate(`/multi/${room.code}`);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : '방 생성에 실패했습니다.', 'danger');
+      showToast(err instanceof Error ? err.message : '방 생성에 실패했어요.', 'danger');
     } finally {
       setBusy(false);
     }
@@ -72,197 +71,174 @@ export function MultiplayerLobbyPage() {
       const room = await multiplayerApi.joinRoom(cleaned);
       navigate(`/multi/${room.code}`);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : '방 입장에 실패했습니다.', 'danger');
+      showToast(err instanceof Error ? err.message : '방 입장에 실패했어요.', 'danger');
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-3 sm:px-5 py-5 space-y-5">
-      <div className="space-y-1">
-        <h1 className="font-display text-xl sm:text-2xl font-bold">
+    <div className="app-shell space-y-4">
+      <div>
+        <h1 className="app-title">
+          <span className="sub">SSORAPA GLASS</span>
           실시간 멀티플레이 (2~5명)
         </h1>
-        <p className="text-xs sm:text-sm" style={{ color: 'var(--text-secondary)' }}>
-          시스템이 공통 문제를 자동 출제합니다. 모든 참가자는 차례대로 랜턴 질문을 공유하며 추리하고, 각자 3번의 설계도 제출 기회를 가집니다.
+        <p className="intro">
+          시스템이 숨겨 둔 스테인드글라스를 여러 명이 함께 추리해요. 차례대로 랜턴을 비추며
+          단서를 공유하고, 먼저 복원 설계도를 맞힌 사람이 승리합니다.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* 방 만들기 */}
-        <form onSubmit={handleCreate} className="surface-card p-4 space-y-3.5">
-          <h2 className="font-bold text-sm sm:text-base flex items-center gap-1.5">
-            <PlusCircle className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
-            새 방 만들기
-          </h2>
+      {/* 새 방 만들기 */}
+      <form onSubmit={handleCreate} className="sg-panel space-y-3">
+        <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--gold)' }}>
+          새 방 만들기
+        </h2>
 
-          <div className="space-y-1">
-            <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-              문제 난이도
-            </label>
-            <div className="grid grid-cols-3 gap-1.5">
-              {(['easy', 'medium', 'hard'] as Difficulty[]).map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => setDifficulty(d)}
-                  className="py-2 rounded-lg text-xs font-bold border"
-                  style={{
-                    backgroundColor: difficulty === d ? 'var(--accent-primary)' : 'var(--bg-subtle)',
-                    borderColor: difficulty === d ? 'var(--accent-primary)' : 'var(--border-subtle)',
-                    color: difficulty === d ? 'var(--text-inverse)' : 'var(--text-primary)',
-                  }}
-                >
-                  {DIFFICULTY_KO[d]}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-              조각 세트 모드
-            </label>
-            <select
-              value={mode}
-              onChange={(e) => setMode(e.target.value as GameMode)}
-              className="w-full px-3 py-2 rounded-lg text-sm border"
-              style={{
-                backgroundColor: 'var(--bg-subtle)',
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--text-primary)',
-              }}
-            >
-              {(['basic', 'crystal', 'obsidian', 'both'] as GameMode[]).map((m) => (
-                <option key={m} value={m}>
-                  {MODE_KO[m]}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-              최대 인원 ({maxPlayers}명)
-            </label>
-            <div className="grid grid-cols-4 gap-1.5">
-              {[2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => setMaxPlayers(n)}
-                  className="py-1.5 rounded-lg text-xs font-bold border tabular-nums"
-                  style={{
-                    backgroundColor: maxPlayers === n ? 'var(--accent-primary)' : 'var(--bg-subtle)',
-                    borderColor: maxPlayers === n ? 'var(--accent-primary)' : 'var(--border-subtle)',
-                    color: maxPlayers === n ? 'var(--text-inverse)' : 'var(--text-primary)',
-                  }}
-                >
-                  {n}명
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={busy}
-            className="btn-primary w-full py-2.5 rounded-xl text-sm font-bold disabled:opacity-50"
-          >
-            {busy ? '생성 중...' : '방 만들고 초대 코드 받기'}
-          </button>
-        </form>
-
-        {/* 초대 코드 입장 + 대기 방 목록 */}
-        <div className="space-y-4">
-          <div className="surface-card p-4 space-y-2.5">
-            <h2 className="font-bold text-sm sm:text-base flex items-center gap-1.5">
-              <ArrowRight className="w-4 h-4" style={{ color: 'var(--accent-gold)' }} />
-              초대 코드로 입장
-            </h2>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                placeholder="6자리 코드 (예: K8M4QX)"
-                maxLength={8}
-                className="flex-1 px-3 py-2 rounded-lg text-sm uppercase tracking-wider font-bold border"
-                style={{
-                  backgroundColor: 'var(--bg-subtle)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                }}
-              />
+        <div>
+          <label style={{ display: 'block', fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>
+            난이도
+          </label>
+          <div className="tabs" style={{ marginBottom: 0 }}>
+            {(['easy', 'medium', 'hard'] as Difficulty[]).map((d) => (
               <button
+                key={d}
                 type="button"
-                disabled={busy}
-                onClick={() => handleJoin(joinCode)}
-                className="btn-primary px-4 py-2 rounded-lg text-sm font-bold shrink-0"
+                className={difficulty === d ? 'on' : ''}
+                style={{ padding: '8px 4px', fontSize: 13 }}
+                onClick={() => setDifficulty(d)}
               >
-                입장
+                {DIFFICULTY_KO[d]}
               </button>
-            </div>
-          </div>
-
-          <div className="surface-card p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="font-bold text-sm flex items-center gap-1.5">
-                <Users className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
-                대기 중인 방 ({rooms.length})
-              </h2>
-              <button
-                type="button"
-                onClick={loadRooms}
-                disabled={loading}
-                className="btn-subtle p-1.5 rounded-lg"
-                title="새로고침"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              </button>
-            </div>
-
-            {rooms.length === 0 ? (
-              <p className="text-xs py-4 text-center" style={{ color: 'var(--text-muted)' }}>
-                현재 대기 중인 방이 없습니다. 새 방을 만들어 보세요!
-              </p>
-            ) : (
-              <ul className="space-y-2 max-h-64 overflow-y-auto">
-                {rooms.map((r) => (
-                  <li
-                    key={r.id}
-                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl border"
-                    style={{
-                      backgroundColor: 'var(--bg-subtle)',
-                      borderColor: 'var(--border-subtle)',
-                    }}
-                  >
-                    <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-bold truncate">
-                        {r.hostNickname}님의 방{' '}
-                        <span className="font-mono text-xs" style={{ color: 'var(--accent-gold)' }}>
-                          #{r.code}
-                        </span>
-                      </div>
-                      <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                        {DIFFICULTY_KO[r.difficulty]} · {MODE_KO[r.mode]} · {r.playerCount}/{r.max_players}명
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={busy || r.playerCount >= r.max_players}
-                      onClick={() => handleJoin(r.code)}
-                      className="btn-primary px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 disabled:opacity-40"
-                    >
-                      참가
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+            ))}
           </div>
         </div>
+
+        <div>
+          <label style={{ display: 'block', fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>
+            조각 세트
+          </label>
+          <select
+            value={mode}
+            onChange={(e) => setMode(e.target.value as GameMode)}
+            className="sg-input"
+          >
+            {(['basic', 'crystal', 'obsidian', 'both'] as GameMode[]).map((m) => (
+              <option key={m} value={m}>
+                {MODE_KO[m]}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label style={{ display: 'block', fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>
+            최대 인원 ({maxPlayers}명)
+          </label>
+          <div className="tabs" style={{ marginBottom: 0 }}>
+            {[2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={maxPlayers === n ? 'on' : ''}
+                style={{ padding: '8px 4px', fontSize: 13 }}
+                onClick={() => setMaxPlayers(n)}
+              >
+                {n}명
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <button type="submit" disabled={busy} className="submit" style={{ marginTop: 4 }}>
+          {busy ? '생성 중...' : '방 만들고 초대 코드 받기'}
+        </button>
+      </form>
+
+      {/* 초대 코드로 입장 */}
+      <div className="sg-panel space-y-2">
+        <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--gold)' }}>
+          초대 코드로 입장
+        </h2>
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={joinCode}
+            onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+            placeholder="6자리 코드 (예: K8M4QX)"
+            maxLength={8}
+            className="sg-input uppercase font-bold tracking-wider"
+          />
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handleJoin(joinCode)}
+            className="sg-btn gold"
+            style={{ flexShrink: 0, padding: '9px 18px' }}
+          >
+            입장
+          </button>
+        </div>
+      </div>
+
+      {/* 대기 중인 방 목록 */}
+      <div className="sg-panel space-y-2.5">
+        <div className="flex items-center justify-between">
+          <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--gold)' }}>
+            대기 중인 방 ({rooms.length})
+          </h2>
+          <button
+            type="button"
+            onClick={loadRooms}
+            disabled={loading}
+            className="sg-btn"
+            style={{ padding: '5px 10px', fontSize: 12 }}
+          >
+            {loading ? '불러오는 중...' : '↻ 새로고침'}
+          </button>
+        </div>
+
+        {rooms.length === 0 ? (
+          <p style={{ margin: '10px 0 4px', fontSize: 13, color: 'var(--muted)' }}>
+            현재 대기 중인 방이 없어요. 새 방을 만들어 보세요!
+          </p>
+        ) : (
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }} className="space-y-2">
+            {rooms.map((r) => (
+              <li
+                key={r.id}
+                className="flex items-center justify-between gap-2"
+                style={{
+                  background: 'var(--panel2)',
+                  border: '1px solid var(--line)',
+                  borderRadius: 10,
+                  padding: '10px 12px',
+                }}
+              >
+                <div className="min-w-0">
+                  <div style={{ fontSize: 14, fontWeight: 700 }} className="truncate">
+                    {r.hostNickname}님의 방{' '}
+                    <span style={{ color: 'var(--gold)', fontFamily: 'monospace' }}>#{r.code}</span>
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--muted)' }}>
+                    {DIFFICULTY_KO[r.difficulty]} · {MODE_KO[r.mode]} · {r.playerCount}/
+                    {r.max_players}명
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy || r.playerCount >= r.max_players}
+                  onClick={() => handleJoin(r.code)}
+                  className="sg-btn gold"
+                  style={{ padding: '7px 12px', fontSize: 13, flexShrink: 0 }}
+                >
+                  참가
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );
