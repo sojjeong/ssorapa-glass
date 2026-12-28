@@ -10,7 +10,7 @@
 
 ## 주요 문서
 
-- [RULES.md](RULES.md) — 게임 규칙 (싱글 10단계 / 실시간 멀티 2~5인 / 공통 3회 제출 기회)
+- [RULES.md](RULES.md) — 게임 규칙 (오늘의 챌린지 / 실시간 멀티 2~5인 / 공통 3회 제출 기회)
 - [SPEC.md](SPEC.md) — 보드 좌표계, 7종 조각 기하 스펙, 빛 반사·혼합 규칙
 - [DESIGN.md](DESIGN.md) — 라이트/다크/시스템 디자인 시스템 토큰 및 UI 규격
 - [DB_DESIGN.md](DB_DESIGN.md) — Supabase PostgreSQL 테이블, RLS, Realtime 설계
