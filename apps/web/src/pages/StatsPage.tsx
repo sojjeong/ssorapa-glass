@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DIFFICULTY_KO } from '@ssorapa/game-engine';
 import { X } from 'lucide-react';
+import { useDailyChallenge } from '../hooks/useDailyChallenge';
 import { singleplayApi, type StageStatRow } from '../services/api';
 import { useAppStore } from '../store/useAppStore';
 
@@ -15,6 +16,20 @@ interface PopoverState {
 }
 
 export function StatsPage() {
+  const { date, error, refresh } = useDailyChallenge();
+  if (!date) {
+    return (
+      <div className="app-shell space-y-3">
+        <h1 className="app-title">단계별 복원 통계</h1>
+        <p role="status">{error ? '오늘의 챌린지 정보를 불러오지 못했어요.' : '오늘의 통계를 불러오는 중이에요.'}</p>
+        {error && <button type="button" className="sg-btn" onClick={refresh}>다시 불러오기</button>}
+      </div>
+    );
+  }
+  return <DailyStats key={date} date={date} />;
+}
+
+function DailyStats({ date }: { date: string }) {
   const { showToast } = useAppStore();
   const [stats, setStats] = useState<StageStatRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -24,12 +39,14 @@ export function StatsPage() {
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    let active = true;
     singleplayApi
-      .fetchStats()
-      .then((rows) => setStats(rows))
-      .catch((err) => showToast(err.message, 'danger'))
-      .finally(() => setLoading(false));
-  }, [showToast]);
+      .fetchStats(date)
+      .then((rows) => { if (active) setStats(rows); })
+      .catch((err) => { if (active) showToast(err.message, 'danger'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [date, showToast]);
 
   const cancelCloseTimer = useCallback(() => {
     if (closeTimerRef.current) {
@@ -104,7 +121,7 @@ export function StatsPage() {
           단계별 복원 통계
         </h1>
         <p className="intro" style={{ marginBottom: 0 }}>
-          단계별로 창을 복원한 인원과 평균·최소 행동 횟수, 1등을 확인할 수 있어요.
+          <time dateTime={date}>{date}</time> 챌린지의 단계별 복원 인원과 평균·최소 행동 횟수, 1등을 확인할 수 있어요.
         </p>
       </div>
 

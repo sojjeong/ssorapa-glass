@@ -11,6 +11,7 @@ export function buildKakaoShareText(
   stages: readonly ShareStageSummary[],
   shareUrl: string,
   nickname?: string,
+  challengeDate?: string,
 ): string {
   const solved = stages.filter((s) => s.status === 'solved');
   const failed = stages.filter((s) => s.status === 'failed');
@@ -20,7 +21,8 @@ export function buildKakaoShareText(
   });
 
   const owner = nickname ? `${nickname}님의 복원 기록` : '나의 복원 기록';
-  const header = `🔮 쏘라파 글라스\n${owner} (${solved.length}/10 완료)\n`;
+  const dateLine = challengeDate ? `${challengeDate} 오늘의 챌린지\n` : '';
+  const header = `🔮 쏘라파 글라스\n${dateLine}${owner} (${solved.length}/10 완료)\n`;
 
   return [
     header,

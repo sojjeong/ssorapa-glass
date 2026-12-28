@@ -47,6 +47,9 @@ export function ShareSnapshotPage() {
           <h1 style={{ margin: 0, fontSize: 23, fontWeight: 800 }}>
             🔮 {snapshot.nickname}님의 복원 기록
           </h1>
+          {snapshot.summary?.challengeDate && (
+            <p className="hint"><time dateTime={snapshot.summary.challengeDate}>{snapshot.summary.challengeDate}</time> 챌린지</p>
+          )}
           <p className="tabular-nums" style={{ margin: 0, fontSize: 16, color: 'var(--accent)', fontWeight: 800 }}>
             {snapshot.solved_count} / 10 완료
           </p>

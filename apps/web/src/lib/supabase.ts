@@ -11,6 +11,12 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY || 'missing-key'
   },
 });
 
+export class EdgeFunctionError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 export async function invokeEdgeFunction<T>(
   functionName: string,
   payload: Record<string, unknown>,
@@ -42,7 +48,10 @@ export async function invokeEdgeFunction<T>(
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error((data as { error?: string }).error || `요청 처리에 실패했습니다. (${res.status})`);
+    throw new EdgeFunctionError(
+      (data as { error?: string }).error || `요청 처리에 실패했습니다. (${res.status})`,
+      res.status,
+    );
   }
   return data as T;
 }

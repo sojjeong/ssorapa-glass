@@ -372,6 +372,19 @@ const PLACEMENT_ORDER: Record<PieceId, number> = {
   sapphire: 0, 'opal-triangle': 1, ruby: 2, amber: 3, 'opal-square': 4, crystal: 5, obsidian: 6,
 };
 
+export function matchesPuzzleDifficulty(difficulty: Difficulty, mode: GameMode, metrics: PuzzleMetrics) {
+  if (metrics.hasLoop) return false;
+  if ((mode === 'obsidian' || mode === 'both') && metrics.absorbedPorts < 2) return false;
+  if (difficulty === 'easy') {
+    return metrics.maxBounces <= 3 && metrics.avgBounces <= 1.15 && metrics.mixedColorPorts <= 4;
+  }
+  if (difficulty === 'medium') {
+    return metrics.maxBounces >= 3 && metrics.maxBounces <= 5 && metrics.avgBounces >= 0.85 &&
+      metrics.avgBounces <= 1.35 && metrics.mixedColorPorts >= 3;
+  }
+  return metrics.maxBounces >= 4 && metrics.avgBounces >= 1.1 && metrics.mixedColorPorts >= 5;
+}
+
 export function generatePuzzle(difficulty: Difficulty, mode: GameMode, seed?: string) {
   const actualSeed = seed ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   let h = 2166136261 >>> 0;
@@ -416,16 +429,9 @@ export function generatePuzzle(difficulty: Difficulty, mode: GameMode, seed?: st
     const metrics = computePuzzleMetrics(placed);
     if (metrics.hasLoop) continue;
     const ordered = pieceIds.map((id) => placed.find((p) => p.pieceId === id)!);
-    const hasObsidian = mode === 'obsidian' || mode === 'both';
-    const okObs = !hasObsidian || metrics.absorbedPorts >= 2;
-    const matched = okObs && (
-      difficulty === 'easy'
-        ? metrics.maxBounces <= 3 && metrics.avgBounces <= 1.15 && metrics.mixedColorPorts <= 4
-        : difficulty === 'medium'
-        ? metrics.maxBounces >= 3 && metrics.maxBounces <= 5 && metrics.avgBounces >= 0.85 && metrics.avgBounces <= 1.35 && metrics.mixedColorPorts >= 3
-        : metrics.maxBounces >= 4 && metrics.avgBounces >= 1.1 && metrics.mixedColorPorts >= 5
-    );
-    if (matched) return { seed: actualSeed, difficulty, mode, pieceIds, pieces: ordered, metrics };
+    if (matchesPuzzleDifficulty(difficulty, mode, metrics)) {
+      return { seed: actualSeed, difficulty, mode, pieceIds, pieces: ordered, metrics };
+    }
     const score = difficulty === 'easy'
       ? Math.max(0, metrics.maxBounces - 3) * 3 + Math.max(0, metrics.avgBounces - 1.15) * 10
       : difficulty === 'medium'

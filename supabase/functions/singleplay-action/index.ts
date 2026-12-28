@@ -1,4 +1,5 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
+import { generateDailySolutions, getChallengeWindow } from '../_shared/daily-challenge.ts';
 import { corsHeaders, getAdminClient, jsonResponse, requireAuthUser } from '../_shared/supabase.ts';
 import {
   isCorrectGuess,
@@ -7,65 +8,100 @@ import {
   type PiecePlacement,
 } from '../_shared/engine.ts';
 
+async function ensureDailySolutions(admin: ReturnType<typeof getAdminClient>, date: string, previousDate: string) {
+  const load = async (challengeDate: string) => {
+    const { data, error } = await admin.from('daily_challenges').select('solutions')
+      .eq('challenge_date', challengeDate).maybeSingle();
+    if (error) throw error;
+    return (data?.solutions as PiecePlacement[][] | undefined) ?? null;
+  };
+  const existing = await load(date);
+  if (existing) return existing;
+
+  const [stages, previous] = await Promise.all([
+    admin.from('stages').select('id, difficulty, mode, piece_ids').eq('is_published', true).order('id'),
+    load(previousDate),
+  ]);
+  if (stages.error) throw stages.error;
+  const solutions = generateDailySolutions(stages.data, previous ?? [], crypto.randomUUID());
+  const { error } = await admin.from('daily_challenges').upsert(
+    { challenge_date: date, solutions },
+    { onConflict: 'challenge_date', ignoreDuplicates: true },
+  );
+  if (error) throw error;
+
+  // 동시에 출제 요청이 들어와도 저장을 먼저 완료한 문제 세트를 사용한다.
+  const published = await load(date);
+  if (!published) throw new Error('오늘의 챌린지를 불러올 수 없습니다.');
+  return published;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
 
-  const { user, error: authError } = await requireAuthUser(req);
-  if (!user) return jsonResponse({ error: authError }, 401);
-
   try {
     const body = await req.json();
     const action = String(body.action ?? '');
+    const admin = getAdminClient();
+    if (action === 'today') {
+      const day = getChallengeWindow();
+      await ensureDailySolutions(admin, day.date, day.previousDate);
+      return jsonResponse({ date: day.date, nextAt: day.nextAt, serverNow: Date.now() });
+    }
+
+    const { user, error: authError } = await requireAuthUser(req);
+    if (!user) return jsonResponse({ error: authError }, 401);
+    const day = getChallengeWindow();
+    if (body.challengeDate !== day.date) {
+      return jsonResponse({ error: '새 챌린지가 열렸어요. 오늘의 문제를 다시 불러와 주세요.' }, 409);
+    }
     const stageId = Number(body.stageId);
     if (!Number.isInteger(stageId) || stageId < 1 || stageId > 10) {
       return jsonResponse({ error: '올바른 단계 번호가 아닙니다.' }, 400);
     }
 
-    const admin = getAdminClient();
-
     const { data: stage } = await admin
       .from('stages')
       .select('id, title, difficulty, mode, piece_ids, max_wrong_guesses')
       .eq('id', stageId)
+      .eq('is_published', true)
       .single();
     if (!stage) return jsonResponse({ error: '단계를 찾을 수 없습니다.' }, 404);
+    const solutions = await ensureDailySolutions(admin, day.date, day.previousDate);
+    const solution = solutions[stageId - 1];
 
     // 진행 상태 확보 (1단계는 자동 생성, 2~10단계는 이전 단계 해금 확인)
-    let { data: progress } = await admin
-      .from('stage_progress')
-      .select('*')
-      .eq('user_id', user.id)
-      .eq('stage_id', stageId)
-      .maybeSingle();
+    const loadProgress = () => admin.from('stage_progress').select('*')
+      .eq('user_id', user.id).eq('challenge_date', day.date).eq('stage_id', stageId).maybeSingle();
+    const initial = await loadProgress();
+    if (initial.error) throw initial.error;
+    let progress = initial.data;
 
     if (!progress) {
-      if (stageId === 1) {
-        const { data: created } = await admin
-          .from('stage_progress')
-          .insert({ user_id: user.id, stage_id: 1, status: 'playing' })
-          .select('*')
-          .single();
-        progress = created;
-      } else {
-        const { data: prev } = await admin
+      if (stageId > 1) {
+        const { data: prev, error } = await admin
           .from('stage_progress')
           .select('status, best_tries')
           .eq('user_id', user.id)
+          .eq('challenge_date', day.date)
           .eq('stage_id', stageId - 1)
           .maybeSingle();
-        if (prev && (prev.status === 'solved' || prev.best_tries !== null)) {
-          const { data: created } = await admin
-            .from('stage_progress')
-            .insert({ user_id: user.id, stage_id: stageId, status: 'playing' })
-            .select('*')
-            .single();
-          progress = created;
-        } else {
+        if (error) throw error;
+        if (!prev || (prev.status !== 'solved' && prev.best_tries === null)) {
           return jsonResponse({ error: '아직 해금되지 않은 단계입니다.' }, 403);
         }
       }
+      const { error } = await admin.from('stage_progress').upsert(
+        { user_id: user.id, stage_id: stageId, challenge_date: day.date, status: 'playing' },
+        { onConflict: 'user_id,challenge_date,stage_id', ignoreDuplicates: true },
+      );
+      if (error) throw error;
+      const created = await loadProgress();
+      if (created.error) throw created.error;
+      progress = created.data;
+      if (!progress) throw new Error('단계 진행 상태를 불러올 수 없습니다.');
     }
 
     if (progress.status === 'locked') {
@@ -76,12 +112,7 @@ Deno.serve(async (req: Request) => {
       if (progress.status !== 'solved' && progress.status !== 'failed') {
         return jsonResponse({ error: '진행 중인 단계의 정답은 볼 수 없습니다.' }, 403);
       }
-      const { data: sol } = await admin
-        .from('stage_solutions')
-        .select('pieces')
-        .eq('stage_id', stageId)
-        .single();
-      return jsonResponse({ solution: sol?.pieces ?? [] });
+      return jsonResponse({ solution });
     }
 
     if (action === 'restart') {
@@ -105,14 +136,6 @@ Deno.serve(async (req: Request) => {
     if (progress.status !== 'playing') {
       return jsonResponse({ error: '이미 종료된 시도입니다. 다시 시작해 주세요.' }, 400);
     }
-
-    const { data: solRow } = await admin
-      .from('stage_solutions')
-      .select('pieces')
-      .eq('stage_id', stageId)
-      .single();
-    if (!solRow) return jsonResponse({ error: '정답 데이터를 찾을 수 없습니다.' }, 500);
-    const solution = solRow.pieces as PiecePlacement[];
 
     if (action === 'ask') {
       const kind = body.kind === 'beam-bounce' ? 'beam-bounce' : 'beam-exit';
@@ -218,24 +241,20 @@ Deno.serve(async (req: Request) => {
             .from('stage_progress')
             .select('id, status')
             .eq('user_id', user.id)
+            .eq('challenge_date', day.date)
             .eq('stage_id', stageId + 1)
             .maybeSingle();
           if (!nextStage) {
-            await admin.from('stage_progress').insert({
-              user_id: user.id,
-              stage_id: stageId + 1,
-              status: 'playing',
-            });
+            await admin.from('stage_progress').upsert(
+              { user_id: user.id, stage_id: stageId + 1, challenge_date: day.date, status: 'playing' },
+              { onConflict: 'user_id,challenge_date,stage_id', ignoreDuplicates: true },
+            );
           } else if (nextStage.status === 'locked') {
             await admin
               .from('stage_progress')
               .update({ status: 'playing' })
               .eq('id', nextStage.id);
           }
-          await admin
-            .from('ssorapa_profiles')
-            .update({ current_stage: stageId + 1 })
-            .eq('id', user.id);
         }
 
         return jsonResponse({

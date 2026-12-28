@@ -26,6 +26,8 @@ import {
   RESTORATION_DESIGN_HINT,
   RESTORATION_GOAL,
 } from '../gameCopy';
+import { useDailyChallenge } from '../hooks/useDailyChallenge';
+import { EdgeFunctionError } from '../lib/supabase';
 import {
   shareApi,
   singleplayApi,
@@ -46,6 +48,20 @@ const FALLBACK_STAGES: StageRow[] = STATIC_STAGES.map((st) => ({
 }));
 
 export function SingleplayPage() {
+  const { date, error, refresh } = useDailyChallenge();
+  if (!date) {
+    return (
+      <div className="app-shell space-y-3">
+        <h1 className="app-title">오늘의 챌린지</h1>
+        <p role="status">{error ? '오늘의 문제를 불러오지 못했어요.' : '오늘의 문제 10개를 불러오는 중이에요.'}</p>
+        {error && <button type="button" className="sg-btn" onClick={refresh}>다시 불러오기</button>}
+      </div>
+    );
+  }
+  return <DailyChallengeGame key={date} date={date} onExpired={refresh} />;
+}
+
+function DailyChallengeGame({ date, onExpired }: { date: string; onExpired: () => void }) {
   const { profile, authLoading, setAuthModalOpen, showToast } = useAppStore();
 
   const [stages, setStages] = useState<StageRow[]>(FALLBACK_STAGES);
@@ -73,6 +89,17 @@ export function SingleplayPage() {
   const [confirmKind, setConfirmKind] = useState<'submit' | 'restart' | null>(null);
 
   const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+  }, []);
+
+  const handleActionError = (err: unknown, fallback: string) => {
+    if (err instanceof EdgeFunctionError && err.status === 409) {
+      onExpired();
+      return;
+    }
+    showToast(err instanceof Error ? err.message : fallback, 'danger');
+  };
 
   // 단계 메타 로드
   useEffect(() => {
@@ -93,20 +120,18 @@ export function SingleplayPage() {
       setGuessMap(new Map());
       return;
     }
+    let active = true;
     singleplayApi
-      .fetchProgressMap(profile.id)
+      .fetchProgressMap(profile.id, date)
       .then((map) => {
+        if (!active) return;
         setProgressMap(map);
-        const startStage =
-          profile.current_stage >= 1 &&
-          profile.current_stage <= 10 &&
-          (profile.current_stage === 1 || map[profile.current_stage]?.status !== 'locked')
-            ? profile.current_stage
-            : 1;
-        setCurrentStageId(startStage);
+        const unlocked = Object.values(map).filter((row) => row.status !== 'locked');
+        setCurrentStageId(Math.max(1, ...unlocked.map((row) => row.stage_id)));
       })
-      .catch((err) => showToast(err.message, 'danger'));
-  }, [profile, showToast]);
+      .catch((err) => { if (active) showToast(err.message, 'danger'); });
+    return () => { active = false; };
+  }, [date, profile, showToast]);
 
   const currentStage = useMemo(
     () => stages.find((s) => s.id === currentStageId) ?? stages[0],
@@ -141,9 +166,11 @@ export function SingleplayPage() {
     }
     setGuessMap(nextMap);
 
+    let active = true;
     singleplayApi
       .fetchQuestions(currentProgress.id, currentProgress.attempt_no)
       .then((qs) => {
+        if (!active) return;
         setQuestions(qs);
         const last = qs[qs.length - 1];
         if (last) {
@@ -151,15 +178,18 @@ export function SingleplayPage() {
           setLastOutPort(last.kind === 'beam-exit' ? last.exit_id : null);
         }
       })
-      .catch((err) => showToast(err.message, 'danger'));
+      .catch((err) => { if (active) showToast(err.message, 'danger'); });
 
     if (currentProgress.status === 'solved' || currentProgress.status === 'failed') {
       singleplayApi
-        .revealSolution(currentStageId)
-        .then((res) => setSolution(res.solution))
-        .catch(() => {});
+        .revealSolution(date, currentStageId)
+        .then((res) => { if (active) setSolution(res.solution); })
+        .catch((err) => {
+          if (active && err instanceof EdgeFunctionError && err.status === 409) onExpired();
+        });
     }
-  }, [profile, currentProgress?.id, currentProgress?.attempt_no, currentStageId, currentStage]);
+    return () => { active = false; };
+  }, [profile, currentProgress?.id, currentProgress?.attempt_no, currentStageId, currentStage, date, onExpired]);
 
   const isLocked = (stageId: number): boolean => {
     if (!profile) return stageId > 1;
@@ -193,11 +223,12 @@ export function SingleplayPage() {
       setSavingDraft(true);
       draftTimerRef.current = setTimeout(async () => {
         try {
-          await singleplayApi.saveDraft(profile.id, currentStageId, list);
-          setProgressMap((prev) => ({
-            ...prev,
-            [currentStageId]: { ...prev[currentStageId], draft_guess: list },
-          }));
+          await singleplayApi.saveDraft(currentProgress.id, currentProgress.attempt_no, list);
+          setProgressMap((prev) => {
+            const row = prev[currentStageId];
+            if (row?.id !== currentProgress.id || row.attempt_no !== currentProgress.attempt_no) return prev;
+            return { ...prev, [currentStageId]: { ...row, draft_guess: list } };
+          });
         } catch {
           // silent fail
         } finally {
@@ -218,7 +249,7 @@ export function SingleplayPage() {
     setBusy(true);
     setPinnedEntry(null);
     try {
-      const res = await singleplayApi.askQuestion(currentStageId, beamKind, portId);
+      const res = await singleplayApi.askQuestion(date, currentStageId, beamKind, portId);
       setProgressMap((prev) => ({ ...prev, [currentStageId]: res.progress }));
       if (res.recorded) {
         setQuestions((prev) => [...prev, res.question]);
@@ -251,7 +282,7 @@ export function SingleplayPage() {
         );
       }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : '빛 단서를 확인하지 못했어요.', 'danger');
+      handleActionError(err, '빛 단서를 확인하지 못했어요.');
     } finally {
       setBusy(false);
     }
@@ -387,8 +418,8 @@ export function SingleplayPage() {
 
     setBusy(true);
     try {
-      const res = await singleplayApi.submitGuess(currentStageId, [...guessMap.values()]);
-      const updatedMap = await singleplayApi.fetchProgressMap(profile.id);
+      const res = await singleplayApi.submitGuess(date, currentStageId, [...guessMap.values()]);
+      const updatedMap = await singleplayApi.fetchProgressMap(profile.id, date);
       setProgressMap(updatedMap);
 
       if (res.isCorrect) {
@@ -405,7 +436,7 @@ export function SingleplayPage() {
         );
       }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : '제출 처리에 실패했어요.', 'danger');
+      handleActionError(err, '제출 처리에 실패했어요.');
     } finally {
       setBusy(false);
     }
@@ -425,7 +456,7 @@ export function SingleplayPage() {
     if (!profile || busy) return;
     setBusy(true);
     try {
-      const res = await singleplayApi.restartStage(currentStageId);
+      const res = await singleplayApi.restartStage(date, currentStageId);
       setProgressMap((prev) => ({ ...prev, [currentStageId]: res.progress }));
       setQuestions([]);
       setGuessMap(new Map());
@@ -437,7 +468,7 @@ export function SingleplayPage() {
       setPinnedEntry(null);
       showToast(`${currentStageId}단계를 새로 시작했어요.`);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : '다시 시작에 실패했어요.', 'danger');
+      handleActionError(err, '다시 시작에 실패했어요.');
     } finally {
       setBusy(false);
     }
@@ -459,9 +490,9 @@ export function SingleplayPage() {
           tries: rec?.best_tries ?? rec?.tries ?? 0,
         };
       });
-      const shortCode = await shareApi.createSnapshot(profile.id, profile.nickname, summaries);
+      const shortCode = await shareApi.createSnapshot(profile.id, profile.nickname, summaries, date);
       const shareUrl = `${window.location.origin}/s/${shortCode}`;
-      const text = buildKakaoShareText(summaries, shareUrl, profile.nickname);
+      const text = buildKakaoShareText(summaries, shareUrl, profile.nickname, date);
 
       if (typeof navigator !== 'undefined' && navigator.share) {
         try {
@@ -528,6 +559,7 @@ export function SingleplayPage() {
         <p className="intro" style={{ marginBottom: 0 }}>
           {RESTORATION_GOAL}
         </p>
+        <p className="hint"><time dateTime={date}>{date}</time> · 한국 시간 자정에 새 문제 10개가 열려요.</p>
       </div>
 
       {/* 비로그인 안내 배너 */}

@@ -24,6 +24,7 @@ export interface StageProgressRow {
   id: string;
   user_id: string;
   stage_id: number;
+  challenge_date: string;
   status: StageStatus;
   attempt_no: number;
   tries: number;
@@ -65,7 +66,7 @@ export interface ShareSnapshotRow {
   short_code: string;
   nickname: string;
   solved_count: number;
-  summary: { stages: ShareStageSummary[] };
+  summary: { stages: ShareStageSummary[]; challengeDate?: string };
   created_at: string;
 }
 
@@ -172,6 +173,12 @@ export const authApi = {
 };
 
 export const singleplayApi = {
+  async fetchTodayChallenge() {
+    return invokeEdgeFunction<{ date: string; nextAt: number; serverNow: number }>(
+      'singleplay-action', { action: 'today' }, false,
+    );
+  },
+
   async fetchStages(): Promise<StageRow[]> {
     const { data, error } = await supabase
       .from('stages')
@@ -182,11 +189,12 @@ export const singleplayApi = {
     return (data ?? []) as StageRow[];
   },
 
-  async fetchProgressMap(userId: string): Promise<Record<number, StageProgressRow>> {
+  async fetchProgressMap(userId: string, challengeDate: string): Promise<Record<number, StageProgressRow>> {
     const { data, error } = await supabase
       .from('stage_progress')
       .select('*')
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('challenge_date', challengeDate);
     if (error) throw new Error(error.message);
     const map: Record<number, StageProgressRow> = {};
     for (const row of (data ?? []) as StageProgressRow[]) {
@@ -206,49 +214,51 @@ export const singleplayApi = {
     return (data ?? []) as StageQuestionRow[];
   },
 
-  async askQuestion(stageId: number, kind: QuestionKind, portId: string) {
+  async askQuestion(challengeDate: string, stageId: number, kind: QuestionKind, portId: string) {
     return invokeEdgeFunction<{
       recorded: boolean;
       question: StageQuestionRow;
       progress: StageProgressRow;
-    }>('singleplay-action', { action: 'ask', stageId, kind, portId });
+    }>('singleplay-action', { action: 'ask', challengeDate, stageId, kind, portId });
   },
 
-  async saveDraft(userId: string, stageId: number, draft: PiecePlacement[]) {
+  async saveDraft(progressId: string, attemptNo: number, draft: PiecePlacement[]) {
     const { error } = await supabase
       .from('stage_progress')
       .update({ draft_guess: draft })
-      .eq('user_id', userId)
-      .eq('stage_id', stageId);
+      .eq('id', progressId)
+      .eq('attempt_no', attemptNo);
     if (error) throw new Error(error.message);
   },
 
-  async submitGuess(stageId: number, pieces: PiecePlacement[]) {
+  async submitGuess(challengeDate: string, stageId: number, pieces: PiecePlacement[]) {
     return invokeEdgeFunction<{
       isCorrect: boolean;
       status: StageStatus;
       remainingAttempts: number;
       progress: StageProgressRow;
       solution?: PiecePlacement[];
-    }>('singleplay-action', { action: 'submit', stageId, pieces });
+    }>('singleplay-action', { action: 'submit', challengeDate, stageId, pieces });
   },
 
-  async restartStage(stageId: number) {
+  async restartStage(challengeDate: string, stageId: number) {
     return invokeEdgeFunction<{ progress: StageProgressRow }>('singleplay-action', {
       action: 'restart',
+      challengeDate,
       stageId,
     });
   },
 
-  async revealSolution(stageId: number) {
+  async revealSolution(challengeDate: string, stageId: number) {
     return invokeEdgeFunction<{ solution: PiecePlacement[] }>('singleplay-action', {
       action: 'reveal',
+      challengeDate,
       stageId,
     });
   },
 
-  async fetchStats(): Promise<StageStatRow[]> {
-    const { data, error } = await supabase.from('stage_stats').select('*');
+  async fetchStats(challengeDate: string): Promise<StageStatRow[]> {
+    const { data, error } = await supabase.from('stage_stats').select('*').eq('challenge_date', challengeDate);
     if (error) throw new Error(error.message);
     return (data ?? []) as StageStatRow[];
   },
@@ -259,6 +269,7 @@ export const shareApi = {
     userId: string,
     nickname: string,
     stages: ShareStageSummary[],
+    challengeDate: string,
   ): Promise<string> {
     const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
     let shortCode = '';
@@ -270,7 +281,7 @@ export const shareApi = {
       user_id: userId,
       nickname,
       solved_count: solvedCount,
-      summary: { stages },
+      summary: { stages, challengeDate },
     });
     if (error) throw new Error(error.message);
     return shortCode;

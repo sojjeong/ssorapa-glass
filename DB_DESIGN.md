@@ -101,6 +101,10 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 비밀번호 재설정 검증�
 
 ## 4. Phase 1 — 오늘의 챌린지 (공유 및 통계)
 
+날짜는 한국 시간(`Asia/Seoul`)을 기준으로 계산합니다. `daily_challenges`에는 날짜별로 단계 순서대로 정답 10개를 한 행에 저장합니다. 해당 날짜의 첫 요청이 문제 세트를 생성하고, 요청이 동시에 들어오면 처음 저장된 세트를 사용합니다. 정답은 서비스 역할만 접근합니다.
+
+`stage_progress`는 `(user_id, challenge_date, stage_id)`로 구분합니다. 기존 고정 문제의 진행 기록은 `challenge_date`가 없는 이력으로 보존합니다. 빛 단서와 제출 기록은 해당 날짜의 `progress_id`로 연결합니다. `stage_stats`는 오늘의 기록만 집계하며, 신규 공유 링크는 생성 당시의 챌린지 날짜를 저장합니다.
+
 ### 4.1 `stages` (단계 공개 메타)
 [src/data/stages.ts](src/data/stages.ts)의 `STATIC_STAGES` 메타 정보를 저장합니다.
 
@@ -115,16 +119,14 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 비밀번호 재설정 검증�
 | `is_published` | `boolean` | NOT NULL DEFAULT `true` | 공개 여부 |
 | `created_at` | `timestamptz` | NOT NULL DEFAULT `now()` | 생성 시각 |
 
-### 4.2 `stage_solutions` (단계 정답 배치)
-정답 배치를 별도 테이블로 분리합니다.
-- **경량 운영안**: 공개 읽기를 허용하고 기존 클라이언트 광선 시뮬레이터를 그대로 사용
-- **보안 운영안**: 클라이언트 직접 `SELECT` 차단 후 Edge Function / RPC로 질문·채점 처리
+### 4.2 `daily_challenges` (날짜별 정답 배치)
+
+Edge Function은 오늘 날짜의 정답으로 빛 단서를 계산하고 제출을 채점합니다. 기존 `stage_solutions`는 고정 문제 시드 이력으로 보존합니다.
 
 | 컬럼 | 타입 | 제약 | 설명 |
 |---|---|---|---|
-| `stage_id` | `smallint` | PK, FK → `stages(id)` ON DELETE CASCADE | 단계 번호 |
-| `pieces` | `jsonb` | NOT NULL | 정답 배치 `PiecePlacement[]` |
-| `metrics` | `jsonb` | NULL | 난이도 지표 (최대/평균 반사, 색 혼합/소멸 포트 수) |
+| `challenge_date` | `date` | PK | 한국 시간 기준 챌린지 날짜 |
+| `solutions` | `jsonb` | NOT NULL, 배열 길이 10 | 1~10단계 정답 배치 `PiecePlacement[][]` |
 
 ### 4.3 `stage_progress` (단계별 진행 상태 & 설계도 임시저장)
 [src/utils/storage.ts](src/utils/storage.ts)의 `StageRecord`를 대체합니다.
@@ -134,6 +136,7 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 비밀번호 재설정 검증�
 | `id` | `uuid` | PK DEFAULT `gen_random_uuid()` | 진행 상태 ID |
 | `user_id` | `uuid` | NOT NULL, FK → `profiles(id)` ON DELETE CASCADE | 플레이어 |
 | `stage_id` | `smallint` | NOT NULL, FK → `stages(id)` | 단계 번호 |
+| `challenge_date` | `date` | FK → `daily_challenges(challenge_date)` | 챌린지 날짜. 고정 문제 이력에는 `NULL` |
 | `status` | `text` | NOT NULL, CHECK (`'locked'`, `'playing'`, `'solved'`, `'failed'`) | 단계 상태 |
 | `attempt_no` | `integer` | NOT NULL DEFAULT `1` | "다시 시작" 시 +1 (이전 질문 이력 보존) |
 | `tries` | `integer` | NOT NULL DEFAULT `0` | 누적 행동 횟수 |
@@ -144,7 +147,7 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 비밀번호 재설정 검증�
 | `solved_at` | `timestamptz` | NULL | 최초/최근 성공 시각 |
 | `updated_at` | `timestamptz` | NOT NULL DEFAULT `now()` | 수정 시각 |
 
-- **유니크 제약**: `UNIQUE (user_id, stage_id)`
+- **유니크 제약**은 `UNIQUE NULLS NOT DISTINCT (user_id, challenge_date, stage_id)`입니다.
 
 ### 4.4 `stage_questions` (오늘의 챌린지 질문 기록)
 `QuestionRecord` 2종(`beam-exit`, `beam-bounce`)을 저장합니다.

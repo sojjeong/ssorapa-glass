@@ -95,6 +95,7 @@
 <main>
   <h1><span class="sub">쏘라파 글라스</span>오늘의 챌린지</h1>
   <p class="intro">창틀 가장자리에 빛을 비춰 출구와 색깔을 확인하세요. 빛 단서로 스테인드 글라스 조각의 위치와 방향을 찾아 창을 복원하세요.</p>
+  <p class="hint" id="challenge-date"></p>
 
   <div class="stages" id="stages" aria-label="단계 선택"></div>
   <p class="stage-title" id="stage-title"></p>
@@ -753,8 +754,14 @@ function stagePlacements(stageConfig) {
 // 하위 호환: 기본 문제는 1단계
 const PUZZLE = stagePlacements(STATIC_STAGES[0]);
 
-/* ===== 진행 상태 (src/utils/storage.ts와 동일 구조) ===== */
+const DAY_MS = 24 * 60 * 60 * 1000;
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const koreaDay = (now = Date.now()) => Math.floor((now + KST_OFFSET_MS) / DAY_MS);
+const dayLabel = day => new Date(day * DAY_MS).toISOString().slice(0, 10);
+
+/* ===== 날짜별 진행 상태 ===== */
 const STORAGE_KEY = 'ssorapa_glass_progress_v1';
+let progressDay = koreaDay();
 function createInitialProgress() {
   const stages = {};
   for (let i = 1; i <= 10; i++)
@@ -785,13 +792,13 @@ function normalizeProgress(parsed) {
 }
 function loadProgress() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(`${STORAGE_KEY}:${dayLabel(progressDay)}`);
     if (!raw) return createInitialProgress();
     return normalizeProgress(JSON.parse(raw));
   } catch { return createInitialProgress(); }
 }
 function saveProgress(progress) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+  localStorage.setItem(`${STORAGE_KEY}:${dayLabel(progressDay)}`, JSON.stringify(progress));
 }
 function incrementTry(stage) {
   const progress = loadProgress();
@@ -865,7 +872,7 @@ function buildKakaoShareText(progress, siteUrl) {
     const result = record.status === 'solved' ? '✓ 성공' : '✗ 실패';
     return `${stage}단계 (${DIFFICULTY_KO[info?.difficulty ?? 'easy']}) · ${result} · 행동 ${record.tries}회`;
   });
-  const header = `🔮 쏘라파 글라스\n나의 복원 기록 (${solved.length}/10 완료)\n`;
+  const header = `🔮 쏘라파 글라스\n${dayLabel(progressDay)} 오늘의 챌린지\n나의 복원 기록 (${solved.length}/10 완료)\n`;
   return [
     header,
     summaryLines.length > 0 ? summaryLines.join('\n') : '아직 복원 기록이 없습니다.',
@@ -1100,11 +1107,90 @@ function isCorrect(guess, puzzle=PUZZLE) {
   return guess.every(pl=>want.get(pl.pieceId)===polygonKey(placedPolygon(pl)));
 }
 
+const MIXED_COLORS = new Set([
+  'orange','purple','green','black','pink','lemon','sky','light-orange','light-purple','light-green','gray',
+]);
+const PLACEMENT_ORDER = ['sapphire','opal-triangle','ruby','amber','opal-square','crystal','obsidian'];
+
+function hashText(text) {
+  let hash = 2166136261;
+  for (const char of text) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  return hash >>> 0;
+}
+
+function stageOrientations(pieceId) {
+  const orientations = new Map();
+  for (const flip of [false, true]) for (const rot of [0,1,2,3]) {
+    const poly = transformPolygon(PIECE_BY_ID[pieceId].polygon, rot, flip);
+    orientations.set(polygonKey(poly), {
+      rot, flip, width:Math.max(...poly.map(p=>p[0])), height:Math.max(...poly.map(p=>p[1])),
+    });
+  }
+  return [...orientations.values()];
+}
+
+function matchesStageRules(pieces, stage) {
+  let max = 0, total = 0, mixed = 0, absorbed = 0;
+  const reached = new Set();
+  for (const port of PORTS) {
+    const ray = traceBeam(pieces, port.id);
+    if (ray.loop) return false;
+    ray.hitPieceIds.forEach(id => reached.add(id));
+    max = Math.max(max, ray.bounces);
+    total += ray.bounces;
+    if (MIXED_COLORS.has(ray.color)) mixed++;
+    if (ray.absorbed) absorbed++;
+  }
+  if (reached.size !== pieces.length || (stage.mode !== 'basic' && stage.mode !== 'crystal' && absorbed < 2)) return false;
+  const avg = Number((total / PORTS.length).toFixed(2));
+  if (stage.difficulty === 'easy') return max <= 3 && avg <= 1.15 && mixed <= 4;
+  if (stage.difficulty === 'medium') return max >= 3 && max <= 5 && avg >= 0.85 && avg <= 1.35 && mixed >= 3;
+  return max >= 4 && avg >= 1.1 && mixed >= 5;
+}
+
+function createDailyPuzzles(day) {
+  const puzzles = [];
+  for (const stage of STATIC_STAGES) {
+    let state = hashText(`${day}:${stage.stage}`) || 1;
+    const randomIndex = length => {
+      state ^= state << 13;
+      state ^= state >>> 17;
+      state ^= state << 5;
+      return Math.floor((state >>> 0) / 4294967296 * length);
+    };
+    const ids = new Set(stage.pieces.map(piece => STAGE_PIECE_ID[piece.id]));
+    const choices = PLACEMENT_ORDER.filter(id => ids.has(id)).map(id => [id, stageOrientations(id)]);
+    for (let attempt = 0; attempt < 2500; attempt++) {
+      const pieces = [];
+      for (const [pieceId, orientations] of choices) {
+        for (let tries = 0; tries < 50; tries++) {
+          const {rot, flip, width, height} = orientations[randomIndex(orientations.length)];
+          const piece = {pieceId, rot, flip, x:randomIndex(BOARD.cols-width+1), y:randomIndex(BOARD.rows-height+1)};
+          if (!checkPlacement(piece, pieces)) {
+            pieces.push(piece);
+            break;
+          }
+        }
+        if (pieces.at(-1)?.pieceId !== pieceId) break;
+      }
+      if (pieces.length !== ids.size) continue;
+      const signature = pieces.map(piece => polygonKey(placedPolygon(piece))).join('|');
+      // 연속된 날짜에는 서로 다른 배치가 나온다.
+      if (hashText(signature) % 2 !== day % 2 || puzzles.some(other => isCorrect(pieces, other))) continue;
+      if (!matchesStageRules(pieces, stage)) continue;
+      puzzles.push(pieces);
+      break;
+    }
+    if (puzzles.length !== stage.stage) throw new Error(`${stage.stage}단계 문제 생성 실패`);
+  }
+  return puzzles;
+}
+
 if (typeof module!=='undefined' && module.exports) {
   module.exports={ BOARD, PIECES, PIECE_BY_ID, PUZZLE, PORTS, PORT_BY_ID,
     transformPolygon, placedPolygon, polygonKey, mixColors, traceBeam,
     validatePlacement, checkPlacement, polygonOverlapArea, isCorrect,
-    STATIC_STAGES, stagePlacements, SITE_URL, loadProgress, saveProgress, incrementTry,
+    STATIC_STAGES, stagePlacements, createDailyPuzzles, matchesStageRules, koreaDay, SITE_URL, loadProgress, saveProgress, incrementTry,
     markStageSolved, markStageFailed, buildKakaoShareText, shareProgress,
     questionKey, getStageQuestions, recordQuestion, clearStageQuestions };
 }
@@ -1118,7 +1204,8 @@ if (typeof document!=='undefined') {
   if (!STATIC_STAGES[currentStageNum-1] ||
       progress.stages[currentStageNum]?.status==='locked') currentStageNum=1;
   let stageConfig=STATIC_STAGES[currentStageNum-1];
-  let puzzle=stagePlacements(stageConfig);
+  let dailyPuzzles=createDailyPuzzles(progressDay);
+  let puzzle=dailyPuzzles[currentStageNum-1];
   let activePieces=stageConfig.pieces.map(pc=>PIECE_BY_ID[STAGE_PIECE_ID[pc.id]]);
   let mode='beam', beamMode='exit', over=false;
   let askedPorts=new Set(), logItems=[];
@@ -1196,6 +1283,7 @@ if (typeof document!=='undefined') {
   const MODE_KO={basic:'기본 5조각', crystal:'기본 5조각 + 투명 크리스탈',
     obsidian:'기본 5조각 + 흑요석', both:'기본 5조각 + 투명 크리스탈 + 흑요석'};
   function renderStages(){
+    $('challenge-date').textContent=`${dayLabel(progressDay)} · 한국 시간 자정에 새 문제 10개가 열려요.`;
     const wrap=$('stages'); wrap.innerHTML='';
     for (const st of STATIC_STAGES){
       const rec=progress.stages[st.stage];
@@ -1215,12 +1303,29 @@ if (typeof document!=='undefined') {
   }
   function selectStage(n){
     if (progress.stages[n]?.status==='locked') return;
+    progress.currentStage=n; saveProgress(progress);
+    openStage(n);
+  }
+  function openStage(n){
     currentStageNum=n;
     stageConfig=STATIC_STAGES[n-1];
-    puzzle=stagePlacements(stageConfig);
+    puzzle=dailyPuzzles[n-1];
     activePieces=stageConfig.pieces.map(pc=>PIECE_BY_ID[STAGE_PIECE_ID[pc.id]]);
-    progress.currentStage=n; saveProgress(progress);
     restoreAttempt();
+  }
+  let dayTimer;
+  function refreshChallenge(){
+    clearTimeout(dayTimer);
+    const now=Date.now();
+    const day=koreaDay(now);
+    dayTimer=setTimeout(refreshChallenge, Math.max(50, (day+1)*DAY_MS-KST_OFFSET_MS-now));
+    if (day===progressDay) return false;
+    const nextPuzzles=createDailyPuzzles(day);
+    progressDay=day;
+    dailyPuzzles=nextPuzzles;
+    progress=loadProgress();
+    openStage(progress.stages[progress.currentStage]?.status==='locked'?1:progress.currentStage);
+    return true;
   }
   // 저장된 질문 기록으로 로그·포트 표시 복원
   function restoreAttempt(){
@@ -1347,6 +1452,7 @@ if (typeof document!=='undefined') {
   $('submit').addEventListener('click',()=>{
     if (over||!hasCompleteDraft()) return;
     if (!confirm('복원 설계도를 제출할까요? 조각 배치가 다르면 복원에 실패하고 정답 배치가 공개돼요.')) return;
+    if (refreshChallenge()) return;
     over=true;
     progress=incrementTry(currentStageNum);
     const win=isCorrect([...guess.values()], puzzle);
@@ -1372,7 +1478,17 @@ if (typeof document!=='undefined') {
       answer('공유에 실패했어요. 다시 시도해 주세요.');
     }
   });
+  document.addEventListener('visibilitychange',()=>{
+    if (!document.hidden) refreshChallenge();
+  });
+  document.addEventListener('click',event=>{
+    if (refreshChallenge()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  },true);
   restoreAttempt();
+  refreshChallenge();
 }
 </script>
 </body>
