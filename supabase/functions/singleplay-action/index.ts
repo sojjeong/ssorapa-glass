@@ -20,7 +20,7 @@ Deno.serve(async (req: Request) => {
     const action = String(body.action ?? '');
     const stageId = Number(body.stageId);
     if (!Number.isInteger(stageId) || stageId < 1 || stageId > 10) {
-      return jsonResponse({ error: '올바른 스테이지 번호가 아닙니다.' }, 400);
+      return jsonResponse({ error: '올바른 단계 번호가 아닙니다.' }, 400);
     }
 
     const admin = getAdminClient();
@@ -30,7 +30,7 @@ Deno.serve(async (req: Request) => {
       .select('id, title, difficulty, mode, piece_ids, max_wrong_guesses')
       .eq('id', stageId)
       .single();
-    if (!stage) return jsonResponse({ error: '스테이지를 찾을 수 없습니다.' }, 404);
+    if (!stage) return jsonResponse({ error: '단계를 찾을 수 없습니다.' }, 404);
 
     // 진행 상태 확보 (1단계는 자동 생성, 2~10단계는 이전 단계 해금 확인)
     let { data: progress } = await admin
@@ -118,7 +118,7 @@ Deno.serve(async (req: Request) => {
       const kind = body.kind === 'beam-bounce' ? 'beam-bounce' : 'beam-exit';
       const portId = String(body.portId ?? '');
       if (!PORT_BY_ID[portId]) {
-        return jsonResponse({ error: '유효하지 않은 포트입니다.' }, 400);
+        return jsonResponse({ error: '빛을 비출 창틀 위치를 다시 선택해 주세요.' }, 400);
       }
 
       const questionKey = `${kind}:${portId}`;
@@ -176,7 +176,7 @@ Deno.serve(async (req: Request) => {
       const pieces = body.pieces as PiecePlacement[];
       if (!Array.isArray(pieces) || pieces.length !== stage.piece_ids.length) {
         return jsonResponse(
-          { error: `모든 조각(${stage.piece_ids.length}개)을 배치한 뒤 제출해 주세요.` },
+          { error: `복원 설계도에 조각 ${stage.piece_ids.length}개를 모두 배치한 뒤 제출해 주세요.` },
           400,
         );
       }

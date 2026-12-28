@@ -62,14 +62,14 @@ Deno.serve(async (req: Request) => {
       .eq('room_id', roomId)
       .eq('round_no', room.round_no)
       .single();
-    if (!puzzleRow) return jsonResponse({ error: '라운드 문제를 찾을 수 없습니다.' }, 500);
+    if (!puzzleRow) return jsonResponse({ error: '경기 문제를 찾을 수 없습니다.' }, 500);
     const solution = puzzleRow.pieces as PiecePlacement[];
 
     if (action === 'ask') {
       const kind = body.kind === 'beam-bounce' ? 'beam-bounce' : 'beam-exit';
       const portId = String(body.portId ?? '');
       if (!PORT_BY_ID[portId]) {
-        return jsonResponse({ error: '유효하지 않은 포트입니다.' }, 400);
+        return jsonResponse({ error: '빛을 비출 창틀 위치를 다시 선택해 주세요.' }, 400);
       }
       const questionKey = `${kind}:${portId}`;
 
@@ -83,7 +83,7 @@ Deno.serve(async (req: Request) => {
 
       if (dup) {
         return jsonResponse(
-          { error: '이미 방에 공유된 질문입니다. 다른 포트나 질문 방식을 선택해 주세요.' },
+          { error: '이미 공유된 빛 단서예요. 창틀의 다른 위치를 누르거나 다른 단서 유형을 선택해 주세요.' },
           409,
         );
       }
@@ -124,7 +124,7 @@ Deno.serve(async (req: Request) => {
       const pieces = body.pieces as PiecePlacement[];
       if (!Array.isArray(pieces) || pieces.length !== puzzleRow.piece_ids.length) {
         return jsonResponse(
-          { error: `모든 조각(${puzzleRow.piece_ids.length}개)을 배치한 뒤 제출해 주세요.` },
+          { error: `복원 설계도에 조각 ${puzzleRow.piece_ids.length}개를 모두 배치한 뒤 제출해 주세요.` },
           400,
         );
       }
