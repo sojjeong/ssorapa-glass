@@ -58,6 +58,7 @@ export interface StageStatRow {
   attempt_users: number;
   avg_best_tries: number | null;
   min_best_tries: number | null;
+  top_nicknames?: string[];
 }
 
 export interface ShareSnapshotRow {

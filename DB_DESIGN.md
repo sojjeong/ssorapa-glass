@@ -195,7 +195,7 @@ Supabase `auth.users`와 1:1로 매핑됩니다. 패스워드 초기화 검증�
 | `created_at` | `timestamptz` | NOT NULL DEFAULT `now()` | 생성 시각 |
 
 **`stage_stats` (SQL View)**
-- `stage_progress` 기반 단계별 `clear_count`, `avg_best_tries`, `min_best_tries`, `clear_rate` 집계 제공
+- `stage_progress` + `ssorapa_profiles` 기반 단계별 `clear_count`, `attempt_users`, `avg_best_tries`, `min_best_tries`, `top_nicknames`(최단 트라이 달성자 닉네임 배열, `login_id` 미노출) 집계 제공
 
 ---
 
