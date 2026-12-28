@@ -70,6 +70,9 @@
   .result.lose{background:#3d1d1a; border:1px solid var(--danger);}
   details{margin-top:18px; color:var(--muted); font-size:13px; line-height:1.65;}
   summary{color:var(--gold); cursor:pointer; font-size:14px;}
+  details ul{margin:6px 0; padding-left:18px;}
+  details li{margin-bottom:4px;}
+  details b{color:var(--ink);}
 </style>
 </head>
 <body>
@@ -121,6 +124,26 @@
   </section>
 
   <details>
+    <summary>배치 규칙</summary>
+    <p>숨겨진 조각들은 아래 규칙을 모두 지켜 배치돼 있어요. 설계도에 조각을 놓을 때도 같은 규칙이 적용됩니다.</p>
+    <ul>
+      <li><b>격자 면 위로</b>: 조각의 격자 선이 보이는 면이 위로 오도록 놓습니다.</li>
+      <li><b>격자 일치</b>: 조각의 꼭짓점과 보드의 격자 점이, 조각 안의 선과 보드의 격자 선이 정확히 일치하도록 놓습니다. 조각 안의 선이 기울어지게 놓을 수 없어요. 회전은 90도 단위로만 가능합니다.</li>
+      <li><b>창틀 내부 배치</b>: 조각이 보드의 가장자리 선에 닿을 수는 있지만, 격자 밖으로 벗어날 수 없습니다.</li>
+      <li><b>변 접촉 금지</b>: 조각의 가장자리 선(변)끼리는 맞닿도록 놓을 수 없습니다. 단, 꼭짓점과 선, 꼭짓점과 꼭짓점이 맞닿는 것은 가능합니다.</li>
+      <li><b>완전 은폐 금지</b>: 보드의 가장자리에서 바라봤을 때, 어떤 한 조각이 다른 조각들에 둘러싸여 완전히 보이지 않도록 놓을 수 없습니다.</li>
+    </ul>
+    <p><b>조각 모양</b> (기본 5조각)</p>
+    <ul>
+      <li><span class="swatch" style="background:#e53935"></span><b>루비 (빨강)</b> — 평행사변형, 가로 3칸 × 세로 1칸이고 위변이 1칸 밀려 있어요.</li>
+      <li><span class="swatch" style="background:#fdd835"></span><b>앰버 (노랑)</b> — 직각이등변삼각형, 직각을 낀 두 변이 각 2칸이에요.</li>
+      <li><span class="swatch" style="background:#1e88e5"></span><b>사파이어 (파랑)</b> — 큰 이등변삼각형, 밑변 4칸에 높이 2칸이에요.</li>
+      <li><span class="swatch" style="background:#fafafa"></span><b>오팔 (흰색) 마름모</b> — 대각선이 2칸 × 2칸인 마름모예요.</li>
+      <li><span class="swatch" style="background:#fafafa"></span><b>오팔 (흰색) 삼각형</b> — 사파이어와 같은 큰 이등변삼각형(밑변 4칸, 높이 2칸)이에요.</li>
+    </ul>
+  </details>
+
+  <details>
     <summary>빛 색상 규칙</summary>
     <p>빛은 유리 조각에 부딪혀 튕겨 나오며, 닿은 색이 섞입니다. 같은 색을 여러 번 만나도 한 번으로 칩니다.</p>
     <p>빨강+노랑=주홍 · 빨강+파랑=보라 · 노랑+파랑=녹색 · 빨강+노랑+파랑=검정<br>
@@ -146,11 +169,11 @@ const PIECE_BY_ID = Object.fromEntries(PIECES.map(p => [p.id, p]));
 
 // 오늘의 문제: 고정 배치 (배치 규칙 검증은 test/logic.test.js)
 const PUZZLE = [
-  { pieceId:'sapphire',      rot:0, flip:false, x:0, y:0 },
-  { pieceId:'ruby',          rot:0, flip:false, x:6, y:0 },
-  { pieceId:'amber',         rot:0, flip:false, x:8, y:2 },
-  { pieceId:'opal-square',   rot:0, flip:false, x:1, y:4 },
-  { pieceId:'opal-triangle', rot:2, flip:false, x:4, y:5 },
+  { pieceId:'ruby',          rot:0, flip:false, x:2, y:0 },
+  { pieceId:'amber',         rot:2, flip:true,  x:8, y:0 },
+  { pieceId:'sapphire',      rot:0, flip:false, x:0, y:6 },
+  { pieceId:'opal-square',   rot:0, flip:false, x:8, y:6 },
+  { pieceId:'opal-triangle', rot:3, flip:false, x:1, y:1 },
 ];
 
 const PORTS = [
@@ -351,6 +374,54 @@ function validatePlacement(placements) {
     if (!reached.has(pl.pieceId)) errors.push(`${pl.pieceId}: 완전히 가려짐`);
   return errors;
 }
+// 두 볼록 다각형이 겹치는 면적 (Sutherland–Hodgman 클리핑, 조각은 모두 볼록)
+function polygonOverlapArea(subject, clip) {
+  let pts=subject;
+  const area2=clip.reduce((s,p,i)=>{const q=clip[(i+1)%clip.length];return s+p[0]*q[1]-q[0]*p[1];},0);
+  const sign=area2>=0?1:-1;
+  for (let i=0;i<clip.length;i++) {
+    const a=clip[i], b=clip[(i+1)%clip.length];
+    const dist=p=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
+    const inside=p=>sign*dist(p)>=-1e-9;
+    const inter=(p,q)=>{const d1=dist(p), d2=dist(q), t=d1/(d1-d2);
+      return [p[0]+(q[0]-p[0])*t, p[1]+(q[1]-p[1])*t];};
+    const out=[];
+    for (let j=0;j<pts.length;j++){
+      const cur=pts[j], prev=pts[(j+pts.length-1)%pts.length];
+      if (inside(cur)) { if(!inside(prev)) out.push(inter(prev,cur)); out.push(cur); }
+      else if (inside(prev)) out.push(inter(prev,cur));
+    }
+    pts=out;
+    if (!pts.length) return 0;
+  }
+  let area=0;
+  for (let i=0;i<pts.length;i++){
+    const [x1,y1]=pts[i], [x2,y2]=pts[(i+1)%pts.length];
+    area+=x1*y2-x2*y1;
+  }
+  return Math.abs(area/2);
+}
+/**
+ * 추리 시트에 조각 하나를 놓을 수 있는지 검사.
+ * 보드 밖 / 다른 조각과 겹침 / 변끼리 접촉이면 한국어 오류 문구, 가능하면 null.
+ * 꼭짓점-변, 꼭짓점-꼭짓점 접촉은 허용한다.
+ */
+function checkPlacement(cand, others) {
+  const poly=placedPolygon(cand);
+  for (const [x,y] of poly)
+    if (x<0||x>BOARD.cols||y<0||y>BOARD.rows)
+      return '창틀 밖으로 벗어나서 놓을 수 없어요. 가장자리 선에 닿는 것까지만 가능해요.';
+  for (const other of others) {
+    const op=placedPolygon(other);
+    if (polygonOverlapArea(poly, op) > 1e-9)
+      return '다른 조각과 겹쳐서 놓을 수 없어요.';
+    for (let i=0;i<poly.length;i++) for (let j=0;j<op.length;j++) {
+      if (segmentsOverlapCollinear(poly[i], poly[(i+1)%poly.length], op[j], op[(j+1)%op.length]))
+        return '조각끼리 변끼리 맞닿을 수 없어요. 꼭짓점이 닿는 것은 괜찮아요.';
+    }
+  }
+  return null;
+}
 function isCorrect(guess) {
   if (guess.length!==PUZZLE.length) return false;
   const want=new Map(PUZZLE.map(pl=>[pl.pieceId, polygonKey(placedPolygon(pl))]));
@@ -360,7 +431,7 @@ function isCorrect(guess) {
 if (typeof module!=='undefined' && module.exports) {
   module.exports={ BOARD, PIECES, PIECE_BY_ID, PUZZLE, PORTS, PORT_BY_ID,
     transformPolygon, placedPolygon, polygonKey, mixColors, traceBeam,
-    peekCell, cellName, validatePlacement, isCorrect };
+    peekCell, cellName, validatePlacement, checkPlacement, polygonOverlapArea, isCorrect };
 }
 /* ===== UI ===== */
 if (typeof document!=='undefined') {
@@ -504,36 +575,19 @@ if (typeof document!=='undefined') {
       placeSelected(c,r);
     }
   }
-  function placeSelected(c,r){
-    const poly=transformPolygon(PIECE_BY_ID[selected].polygon, selRot, selFlip);
-    const w=Math.max(...poly.map(p=>p[0])), h=Math.max(...poly.map(p=>p[1]));
-    const x=Math.min(c, BOARD.cols-w), y=Math.min(r, BOARD.rows-h);
-    const cand={pieceId:selected, rot:selRot, flip:selFlip, x, y};
+  function placeSelected(c,r,prev){
+    const cand={pieceId:selected, rot:selRot, flip:selFlip, x:c, y:r};
     const others=[...guess.values()].filter(p=>p.pieceId!==selected);
-    const overlap=others.some(o=>{
-      for (let rr=0;rr<BOARD.rows;rr++) for (let cc=0;cc<BOARD.cols;cc++){
-        // 두 조각이 같은 칸을 면적으로 공유하면 겹침으로 본다 (변 접촉은 허용)
-        const a=cellOverlapArea(placedPolygon(cand),cc,rr);
-        const b=cellOverlapArea(placedPolygon(o),cc,rr);
-        if (a>1e-9 && b>1e-9) {
-          // 같은 칸이라도 서로 다른 삼각형 절반이면 겹치지 않을 수 있어 중심 표본으로 재확인
-          const samples=[[cc+.25,rr+.25],[cc+.75,rr+.25],[cc+.25,rr+.75],[cc+.75,rr+.75],[cc+.5,rr+.5]];
-          const inside=(pt,poly2)=>{
-            let k=false;
-            for (let i=0,j=poly2.length-1;i<poly2.length;j=i++){
-              const [xi,yi]=poly2[i],[xj,yj]=poly2[j];
-              if ((yi>pt[1])!==(yj>pt[1]) && pt[0]<(xj-xi)*(pt[1]-yi)/(yj-yi)+xi) k=!k;
-            }
-            return k;
-          };
-          if (samples.some(s=>inside(s,placedPolygon(cand))&&inside(s,placedPolygon(o)))) return true;
-        }
-      }
+    const err=checkPlacement(cand, others);
+    if (err){
+      answer(err);
+      if (prev){ selRot=prev.rot; selFlip=prev.flip; }
+      render();
       return false;
-    });
-    if (overlap){ answer('다른 조각과 겹쳐서 놓을 수 없어요.'); return; }
+    }
     guess.set(selected,cand);
     render();
+    return true;
   }
   function setMode(m){ mode=m; render(); }
   $('tab-beam').addEventListener('click',()=>setMode('beam'));
@@ -542,14 +596,16 @@ if (typeof document!=='undefined') {
   $('tab-peek').addEventListener('click',()=>setMode('peek'));
   $('tab-design').addEventListener('click',()=>setMode('design'));
   $('rotate').addEventListener('click',()=>{
+    const prev={rot:selRot, flip:selFlip};
     selRot=(selRot+1)%4;
     const cur=guess.get(selected);
-    if (cur) placeSelected(cur.x,cur.y); else render();
+    if (cur) placeSelected(cur.x,cur.y,prev); else render();
   });
   $('flip').addEventListener('click',()=>{
+    const prev={rot:selRot, flip:selFlip};
     selFlip=!selFlip;
     const cur=guess.get(selected);
-    if (cur) placeSelected(cur.x,cur.y); else render();
+    if (cur) placeSelected(cur.x,cur.y,prev); else render();
   });
   $('remove').addEventListener('click',()=>{ guess.delete(selected); render(); });
   document.querySelectorAll('[data-nudge]').forEach(btn=>{
