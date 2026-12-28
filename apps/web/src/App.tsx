@@ -11,14 +11,10 @@ import { ShareSnapshotPage } from './pages/ShareSnapshotPage';
 import { SingleplayPage } from './pages/SingleplayPage';
 import { StatsPage } from './pages/StatsPage';
 import { authApi } from './services/api';
-import { applyThemeDom, useAppStore } from './store/useAppStore';
+import { useAppStore } from './store/useAppStore';
 
 export function App() {
-  const { themeMode, setAuth } = useAppStore();
-
-  useEffect(() => {
-    applyThemeDom(themeMode);
-  }, [themeMode]);
+  const { setAuth } = useAppStore();
 
   useEffect(() => {
     let active = true;
@@ -54,7 +50,7 @@ export function App() {
     <BrowserRouter>
       <div className="min-h-screen flex flex-col">
         <TopBar />
-        <main className="flex-1 pb-10">
+        <main className="flex-1">
           <Routes>
             <Route path="/" element={<SingleplayPage />} />
             <Route path="/multi" element={<MultiplayerLobbyPage />} />
