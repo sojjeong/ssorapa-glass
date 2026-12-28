@@ -1,0 +1,16 @@
+project_id = "phkebpzrofljgqdtvefn"
+
+[functions.auth-signup]
+verify_jwt = false
+
+[functions.reset-password]
+verify_jwt = false
+
+[functions.singleplay-action]
+verify_jwt = false
+
+[functions.room-manage]
+verify_jwt = false
+
+[functions.room-action]
+verify_jwt = false
