@@ -103,15 +103,16 @@
     <button id="tab-beam" class="on" type="button">🔦 랜턴 비추기</button>
     <button id="tab-design" type="button">✏️ 설계도</button>
   </div>
+  <button class="submit" id="submit" type="button">복원 설계도 제출</button>
   <div class="subtabs" id="beam-modes">
     <button id="beam-exit" class="on" type="button">나가는 위치·색 묻기</button>
     <button id="beam-bounce" type="button">반사 횟수 묻기</button>
   </div>
   <p class="hint" id="hint"></p>
+  <div class="answer" id="answer"></div>
 
   <div class="boardwrap"><svg class="board" id="board" viewBox="-1.15 -1.15 12.3 10.3" aria-label="창틀 보드"></svg></div>
 
-  <div class="answer" id="answer"></div>
   <div class="result" id="result"></div>
   <button class="submit" id="next-stage" type="button" style="display:none">다음 단계로 →</button>
 
@@ -128,7 +129,6 @@
       <button data-nudge="-1,0" type="button">←</button>
       <button data-nudge="1,0" type="button">→</button>
     </div>
-    <button class="submit" id="submit" type="button">복원 설계도 제출</button>
   </section>
 
   <section class="log">
@@ -1171,6 +1171,7 @@ if (typeof document!=='undefined') {
     $('beam-bounce').classList.toggle('on', beamMode==='bounce');
     for (const m of ['beam','design'])
       $('tab-'+m).classList.toggle('on', mode===m);
+    $('submit').hidden=over;
     $('palette').classList.toggle('show', mode==='design');
     renderPalette();
     const ul=$('log');

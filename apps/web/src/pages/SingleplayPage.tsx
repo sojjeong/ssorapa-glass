@@ -543,6 +543,12 @@ export function SingleplayPage() {
         </button>
       </div>
 
+      {!isOver && (
+        <button type="button" className="submit" disabled={busy} onClick={handleSubmit}>
+          복원 설계도 제출
+        </button>
+      )}
+
       {/* 랜턴 서브탭 */}
       {mode === 'beam' && (
         <div className="subtabs">
@@ -613,26 +619,21 @@ export function SingleplayPage() {
         </button>
       )}
 
-      {/* 설계도 팔레트 & 제출 */}
+      {/* 설계도 팔레트 */}
       {mode === 'design' && !isOver && (
-        <section>
-          <PieceTray
-            pieceIds={currentStage.piece_ids}
-            guessMap={guessMap}
-            selectedPieceId={selectedPieceId}
-            selRot={selRot}
-            selFlip={selFlip}
-            disabled={busy}
-            onSelectPiece={handleSelectPiece}
-            onRotate={handleRotate}
-            onFlip={handleFlip}
-            onRemove={handleRemove}
-            onNudge={handleNudge}
-          />
-          <button type="button" className="submit" disabled={busy} onClick={handleSubmit}>
-            복원 설계도 제출
-          </button>
-        </section>
+        <PieceTray
+          pieceIds={currentStage.piece_ids}
+          guessMap={guessMap}
+          selectedPieceId={selectedPieceId}
+          selRot={selRot}
+          selFlip={selFlip}
+          disabled={busy}
+          onSelectPiece={handleSelectPiece}
+          onRotate={handleRotate}
+          onFlip={handleFlip}
+          onRemove={handleRemove}
+          onNudge={handleNudge}
+        />
       )}
 
       {/* 기록 */}

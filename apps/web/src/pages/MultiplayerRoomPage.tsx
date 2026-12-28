@@ -486,6 +486,21 @@ export function MultiplayerRoomPage() {
             </button>
           </div>
 
+          <button
+            type="button"
+            disabled={!isMyTurn || busy}
+            onClick={handleSubmit}
+            className="submit"
+          >
+            {!isMyTurn
+              ? isSpectator
+                ? '관전 모드 — 제출 불가'
+                : '내 차례가 되면 제출할 수 있어요'
+              : busy
+                ? '채점 중...'
+                : '복원 설계도 제출'}
+          </button>
+
           {mode === 'beam' && (
             <div className="subtabs">
               <button
@@ -526,59 +541,43 @@ export function MultiplayerRoomPage() {
       {feedback && <div className="answer">{feedback}</div>}
 
       {room.status === 'playing' && mode === 'design' && (
-        <section>
-          <PieceTray
-            pieceIds={pieceIds}
-            guessMap={guessMap}
-            selectedPieceId={selectedPieceId}
-            selRot={selRot}
-            selFlip={selFlip}
-            onSelectPiece={(id) => {
-              setSelectedPieceId(id);
-              const cur = guessMap.get(id);
-              setSelRot(cur?.rot ?? 0);
-              setSelFlip(cur?.flip ?? false);
-            }}
-            onRotate={() => {
-              const nextRot = ((selRot + 1) % 4) as Rotation;
-              const cur = guessMap.get(selectedPieceId);
-              if (cur) {
-                if (placeSelected(cur.x, cur.y, nextRot, selFlip)) setSelRot(nextRot);
-              } else setSelRot(nextRot);
-            }}
-            onFlip={() => {
-              const nextFlip = !selFlip;
-              const cur = guessMap.get(selectedPieceId);
-              if (cur) {
-                if (placeSelected(cur.x, cur.y, selRot, nextFlip)) setSelFlip(nextFlip);
-              } else setSelFlip(nextFlip);
-            }}
-            onRemove={() => {
-              const next = new Map(guessMap);
-              next.delete(selectedPieceId);
-              setGuessMap(next);
-              scheduleDraftSave(next);
-            }}
-            onNudge={(dx, dy) => {
-              const cur = guessMap.get(selectedPieceId);
-              if (cur) placeSelected(cur.x + dx, cur.y + dy);
-            }}
-          />
-          <button
-            type="button"
-            disabled={!isMyTurn || busy}
-            onClick={handleSubmit}
-            className="submit"
-          >
-            {!isMyTurn
-              ? isSpectator
-                ? '관전 모드 — 제출 불가'
-                : '내 차례가 되면 제출할 수 있어요'
-              : busy
-                ? '채점 중...'
-                : '복원 설계도 제출'}
-          </button>
-        </section>
+        <PieceTray
+          pieceIds={pieceIds}
+          guessMap={guessMap}
+          selectedPieceId={selectedPieceId}
+          selRot={selRot}
+          selFlip={selFlip}
+          onSelectPiece={(id) => {
+            setSelectedPieceId(id);
+            const cur = guessMap.get(id);
+            setSelRot(cur?.rot ?? 0);
+            setSelFlip(cur?.flip ?? false);
+          }}
+          onRotate={() => {
+            const nextRot = ((selRot + 1) % 4) as Rotation;
+            const cur = guessMap.get(selectedPieceId);
+            if (cur) {
+              if (placeSelected(cur.x, cur.y, nextRot, selFlip)) setSelRot(nextRot);
+            } else setSelRot(nextRot);
+          }}
+          onFlip={() => {
+            const nextFlip = !selFlip;
+            const cur = guessMap.get(selectedPieceId);
+            if (cur) {
+              if (placeSelected(cur.x, cur.y, selRot, nextFlip)) setSelFlip(nextFlip);
+            } else setSelFlip(nextFlip);
+          }}
+          onRemove={() => {
+            const next = new Map(guessMap);
+            next.delete(selectedPieceId);
+            setGuessMap(next);
+            scheduleDraftSave(next);
+          }}
+          onNudge={(dx, dy) => {
+            const cur = guessMap.get(selectedPieceId);
+            if (cur) placeSelected(cur.x + dx, cur.y + dy);
+          }}
+        />
       )}
 
       {room.status === 'finished' && (
