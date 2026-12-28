@@ -13,7 +13,7 @@ export function TopBar() {
   };
 
   const navItems = [
-    { to: '/', label: '10단계 복원' },
+    { to: '/', label: '오늘의 챌린지' },
     { to: '/multi', label: '멀티플레이' },
     { to: '/stats', label: '통계' },
   ];
