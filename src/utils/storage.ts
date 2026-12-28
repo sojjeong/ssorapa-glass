@@ -1,14 +1,12 @@
 // localStorage 진행 상태 관리: 현재 단계, 단계별 트라이 횟수, 성공/실패 여부
 export type StageStatus = 'locked' | 'playing' | 'solved' | 'failed';
 
-// 단계별 질문 기록: 랜턴(위치·색 / 반사 횟수)과 칸 들여다보기
+// 단계별 질문 기록: 랜턴(위치·색 / 반사 횟수)
 export type QuestionRecord =
   | { kind: 'beam-exit'; portId: string; exitId: string | null;
       color: string | null; absorbed: boolean; askedAt: string }
   | { kind: 'beam-bounce'; portId: string; bounces: number;
-      absorbed: boolean; askedAt: string }
-  | { kind: 'peek'; col: number; row: number;
-      cellColor: string | null; askedAt: string };
+      absorbed: boolean; askedAt: string };
 
 export interface StageRecord {
   status: StageStatus;
@@ -51,7 +49,11 @@ function normalizeProgress(parsed: unknown): PlayerProgress {
       tries: typeof rec?.tries === 'number' ? rec.tries : 0,
       wrongGuesses: typeof rec?.wrongGuesses === 'number' ? rec.wrongGuesses : 0,
       ...(rec?.solvedAt ? { solvedAt: rec.solvedAt } : {}),
-      questions: Array.isArray(rec?.questions) ? rec.questions : [],
+      questions: Array.isArray(rec?.questions)
+        ? rec.questions.filter(
+            (q): q is QuestionRecord => q?.kind === 'beam-exit' || q?.kind === 'beam-bounce',
+          )
+        : [],
     };
   }
   const currentStage =
@@ -114,9 +116,9 @@ export function markStageFailed(stage: number): PlayerProgress {
   return progress;
 }
 
-// 질문 중복 판정 키: 같은 포트+같은 모드, 같은 칸 재질문은 트라이 제외
+// 질문 중복 판정 키: 같은 포트+같은 모드 재질문은 트라이 제외
 export function questionKey(q: QuestionRecord): string {
-  return q.kind === 'peek' ? `peek:${q.col},${q.row}` : `${q.kind}:${q.portId}`;
+  return `${q.kind}:${q.portId}`;
 }
 
 export function getStageQuestions(stage: number): QuestionRecord[] {

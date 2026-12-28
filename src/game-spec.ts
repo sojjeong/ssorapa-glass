@@ -159,7 +159,7 @@ export const PLACEMENT_RULES = {
   fullyHiddenPiece: false,
 } as const;
 
-/** 차례 행동: A 랜턴 비추기 / B 특정 칸 들여다보기 / C 설계도 제출. 재질문은 차례 소모 없음 */
-export const ACTIONS = ['beam', 'peek', 'submit'] as const;
+/** 차례 행동: A 랜턴 비추기 / B 설계도 제출. 재질문은 차례 소모 없음 */
+export const ACTIONS = ['beam', 'submit'] as const;
 
 /** 종료 규칙은 RULES.md 5·6장 참조 (선공 정답 시 후공에게 마지막 기회 1회 등) */
