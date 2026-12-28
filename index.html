@@ -103,7 +103,7 @@
     <button id="tab-beam" class="on" type="button">🔦 랜턴 비추기</button>
     <button id="tab-design" type="button">✏️ 설계도</button>
   </div>
-  <button class="submit" id="submit" type="button">복원 설계도 제출</button>
+  <button class="submit" id="submit" type="button" disabled>복원 설계도 제출</button>
   <div class="subtabs" id="beam-modes">
     <button id="beam-exit" class="on" type="button">나가는 위치·색 묻기</button>
     <button id="beam-bounce" type="button">반사 횟수 묻기</button>
@@ -1121,6 +1121,7 @@ if (typeof document!=='undefined') {
   let guess=new Map(); // pieceId -> placement
   let selected='ruby', selRot=0, selFlip=false;
   const tries=()=>progress.stages[currentStageNum]?.tries ?? 0;
+  const hasCompleteDraft=()=>activePieces.every(pc=>guess.has(pc.id));
 
   const HINTS={
     beam:'가장자리 숫자·알파벳을 탭하면 그쪽에서 랜턴 빛을 비춥니다.',
@@ -1172,6 +1173,7 @@ if (typeof document!=='undefined') {
     for (const m of ['beam','design'])
       $('tab-'+m).classList.toggle('on', mode===m);
     $('submit').hidden=over;
+    $('submit').disabled=over||!hasCompleteDraft();
     $('palette').classList.toggle('show', mode==='design');
     renderPalette();
     const ul=$('log');
@@ -1336,11 +1338,7 @@ if (typeof document!=='undefined') {
     });
   });
   $('submit').addEventListener('click',()=>{
-    if (over) return;
-    if (guess.size<activePieces.length){
-      answer(`아직 ${activePieces.length-guess.size}조각이 배치되지 않았어요. ${activePieces.length}조각을 모두 놓아야 제출할 수 있어요.`);
-      return;
-    }
+    if (over||!hasCompleteDraft()) return;
     if (!confirm('설계도를 제출할까요? 틀리면 실패로 기록되고 정답이 공개됩니다.')) return;
     over=true;
     progress=incrementTry(currentStageNum);

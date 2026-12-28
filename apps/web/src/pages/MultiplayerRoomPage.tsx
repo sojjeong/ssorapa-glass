@@ -130,6 +130,7 @@ export function MultiplayerRoomPage() {
     () => (room ? [...MODE_PIECE_IDS[room.mode]] : [...MODE_PIECE_IDS.basic]),
     [room],
   );
+  const hasCompleteDraft = pieceIds.every((pieceId) => guessMap.has(pieceId));
   const nickByUserId = useMemo(
     () => Object.fromEntries(players.map((p) => [p.user_id, p.nickname ?? '참가자'])),
     [players],
@@ -175,13 +176,7 @@ export function MultiplayerRoomPage() {
   };
 
   const handleSubmit = async () => {
-    if (!room || !isMyTurn || busy) return;
-    if (guessMap.size < pieceIds.length) {
-      setFeedback(
-        `아직 ${pieceIds.length - guessMap.size}조각이 배치되지 않았어요. ${pieceIds.length}조각을 모두 놓아야 제출할 수 있어요.`,
-      );
-      return;
-    }
+    if (!room || !isMyTurn || busy || !hasCompleteDraft) return;
     if (!confirm('설계도를 제출할까요? 내 차례가 소모됩니다.')) return;
     setBusy(true);
     try {
@@ -488,7 +483,7 @@ export function MultiplayerRoomPage() {
 
           <button
             type="button"
-            disabled={!isMyTurn || busy}
+            disabled={!isMyTurn || busy || !hasCompleteDraft}
             onClick={handleSubmit}
             className="submit"
           >

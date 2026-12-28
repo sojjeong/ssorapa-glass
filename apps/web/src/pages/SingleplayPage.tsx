@@ -99,6 +99,7 @@ export function SingleplayPage() {
     [stages, currentStageId],
   );
   const currentProgress = progressMap[currentStageId] ?? null;
+  const hasCompleteDraft = currentStage?.piece_ids.every((pieceId) => guessMap.has(pieceId)) ?? false;
 
   // 스테이지 변경 시 질문 기록, 임시저장, 종료된 경우 정답 로드
   useEffect(() => {
@@ -294,13 +295,7 @@ export function SingleplayPage() {
       setAuthModalOpen(true);
       return;
     }
-    if (!currentStage || isOver || busy) return;
-    if (guessMap.size < currentStage.piece_ids.length) {
-      setAnswerContent(
-        `아직 ${currentStage.piece_ids.length - guessMap.size}조각이 배치되지 않았어요. ${currentStage.piece_ids.length}조각을 모두 놓아야 제출할 수 있어요.`,
-      );
-      return;
-    }
+    if (!hasCompleteDraft || isOver || busy) return;
     const confirmMsg =
       remainingAttempts <= 1
         ? '설계도를 제출할까요? 틀리면 실패로 기록되고 정답이 공개됩니다.'
@@ -544,7 +539,7 @@ export function SingleplayPage() {
       </div>
 
       {!isOver && (
-        <button type="button" className="submit" disabled={busy} onClick={handleSubmit}>
+        <button type="button" className="submit" disabled={busy || !hasCompleteDraft} onClick={handleSubmit}>
           복원 설계도 제출
         </button>
       )}
