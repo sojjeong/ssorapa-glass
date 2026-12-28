@@ -1,0 +1,19 @@
+:root {
+  /* UI 시스템 색상 */
+  --ui-bg-main: #181412;
+  --ui-bg-panel: #2C2724;
+  --ui-accent: #2EC4B6;
+  --ui-border: rgba(255, 255, 255, 0.12);
+  --ui-accent-glow: rgba(46, 196, 182, 0.25);
+  --ui-text-main: #F4F1EE;
+  --ui-text-muted: #9E9690;
+
+  /* 게임 에셋 */
+  --lead-line: #121212;
+  --glass-ruby: #C83E4D;
+  --glass-amber: #E5A93C;
+  --glass-sapphire: #2F6FB3;
+  --glass-opal: #F2EFE9;
+  --glass-clear: rgba(210, 232, 245, 0.35);
+  --glass-obsidian: #23252A;
+}

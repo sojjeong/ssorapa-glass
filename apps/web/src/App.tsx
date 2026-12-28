@@ -11,10 +11,14 @@ import { ShareSnapshotPage } from './pages/ShareSnapshotPage';
 import { SingleplayPage } from './pages/SingleplayPage';
 import { StatsPage } from './pages/StatsPage';
 import { authApi } from './services/api';
-import { useAppStore } from './store/useAppStore';
+import { applyThemeDom, useAppStore } from './store/useAppStore';
 
 export function App() {
-  const { setAuth } = useAppStore();
+  const { themeMode, setAuth } = useAppStore();
+
+  useEffect(() => {
+    applyThemeDom(themeMode);
+  }, [themeMode]);
 
   useEffect(() => {
     let active = true;
