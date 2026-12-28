@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { loginIdSchema, loginSchema, resetPasswordSchema, signupSchema } from '@ssorapa/shared';
+import { X } from 'lucide-react';
 import { authApi } from '../services/api';
 import { useAppStore } from '../store/useAppStore';
 
@@ -14,6 +15,15 @@ export function AuthModal() {
   const [idChecked, setIdChecked] = useState<'idle' | 'available' | 'taken'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!authModalOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAuthModalOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [authModalOpen, setAuthModalOpen]);
 
   if (!authModalOpen) return null;
 
@@ -77,7 +87,7 @@ export function AuthModal() {
           parsed.data.nickname,
           parsed.data.newPassword,
         );
-        showToast('비밀번호가 변경됐어요. 새 비밀번호로 로그인해 주세요.', 'success');
+        showToast('비밀번호가 재설정됐어요. 새 비밀번호로 로그인해 주세요.', 'success');
         setPassword('');
         resetForm('login');
       }
@@ -91,20 +101,23 @@ export function AuthModal() {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: 'rgba(10, 7, 18, 0.78)' }}
+      style={{ background: 'var(--backdrop)' }}
       onClick={() => setAuthModalOpen(false)}
     >
       <div
-        className="sg-panel w-full max-w-md space-y-3"
-        style={{ borderColor: 'var(--gold)' }}
+        role="dialog"
+        aria-modal="true"
+        aria-label="로그인 및 가입"
+        className="sg-panel w-full max-w-md space-y-4"
+        style={{ borderColor: 'var(--accent)', boxShadow: 'var(--shadow-md)' }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--ink)' }}>
+            <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: 'var(--ink)' }}>
               로그인 / 가입
             </h2>
-            <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--muted)' }}>
+            <p style={{ margin: '3px 0 0', fontSize: 13.5, color: 'var(--muted)' }}>
               이메일 없이 아이디·닉네임으로 진행 기록을 저장해요.
             </p>
           </div>
@@ -112,24 +125,24 @@ export function AuthModal() {
             type="button"
             onClick={() => setAuthModalOpen(false)}
             className="sg-btn"
-            style={{ padding: '5px 10px', fontSize: 13 }}
+            style={{ padding: '6px 10px', minHeight: 36 }}
             aria-label="닫기"
           >
-            ✕
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="tabs" style={{ marginBottom: 4 }}>
+        <div className="tabs">
           {[
             { id: 'login' as const, label: '로그인' },
             { id: 'signup' as const, label: '회원가입' },
-            { id: 'reset' as const, label: '비번 초기화' },
+            { id: 'reset' as const, label: '비밀번호 재설정' },
           ].map(({ id, label }) => (
             <button
               key={id}
               type="button"
               className={tab === id ? 'on' : ''}
-              style={{ padding: '8px 4px', fontSize: 13 }}
+              style={{ padding: '9px 4px', fontSize: 14 }}
               onClick={() => resetForm(id)}
             >
               {label}
@@ -137,14 +150,14 @@ export function AuthModal() {
           ))}
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
             <label
-              style={{ display: 'block', fontSize: 12, color: 'var(--muted)', marginBottom: 4 }}
+              style={{ display: 'block', fontSize: 13.5, fontWeight: 600, color: 'var(--muted)', marginBottom: 6 }}
             >
               아이디 (영문·숫자·밑줄 4~20자, 타인 비공개)
             </label>
-            <div className="flex gap-1.5">
+            <div className="flex gap-2">
               <input
                 type="text"
                 value={loginId}
@@ -163,14 +176,14 @@ export function AuthModal() {
                   disabled={busy}
                   onClick={handleCheckId}
                   className="sg-btn"
-                  style={{ flexShrink: 0, fontSize: 12, padding: '8px 10px' }}
+                  style={{ flexShrink: 0, fontSize: 13.5, padding: '8px 12px' }}
                 >
                   중복 확인
                 </button>
               )}
             </div>
             {tab === 'signup' && idChecked === 'available' && (
-              <p style={{ fontSize: 12, color: 'var(--ok)', margin: '4px 0 0' }}>
+              <p style={{ fontSize: 13.5, color: 'var(--ok)', fontWeight: 600, margin: '6px 0 0' }}>
                 ✓ 사용 가능한 아이디예요.
               </p>
             )}
@@ -179,7 +192,7 @@ export function AuthModal() {
           {(tab === 'signup' || tab === 'reset') && (
             <div>
               <label
-                style={{ display: 'block', fontSize: 12, color: 'var(--muted)', marginBottom: 4 }}
+                style={{ display: 'block', fontSize: 13.5, fontWeight: 600, color: 'var(--muted)', marginBottom: 6 }}
               >
                 닉네임 (2~16자{tab === 'reset' ? ', 가입 시 등록한 닉네임' : ', 게임 내 공개'})
               </label>
@@ -196,7 +209,7 @@ export function AuthModal() {
 
           <div>
             <label
-              style={{ display: 'block', fontSize: 12, color: 'var(--muted)', marginBottom: 4 }}
+              style={{ display: 'block', fontSize: 13.5, fontWeight: 600, color: 'var(--muted)', marginBottom: 6 }}
             >
               {tab === 'reset' ? '새 비밀번호 (6자 이상)' : '비밀번호'}
             </label>
@@ -212,12 +225,12 @@ export function AuthModal() {
           </div>
 
           {error && (
-            <div className="result lose" style={{ margin: 0, padding: '10px 12px', fontSize: 13 }}>
+            <div className="result lose" style={{ padding: '11px 13px', fontSize: 14 }}>
               {error}
             </div>
           )}
 
-          <button type="submit" disabled={busy} className="submit" style={{ marginTop: 4 }}>
+          <button type="submit" disabled={busy} className="submit">
             {busy
               ? '처리 중...'
               : tab === 'login'

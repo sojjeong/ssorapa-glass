@@ -23,7 +23,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: '아이디 또는 닉네임이 일치하지 않습니다.' }, 400);
     }
     if (newPassword.length < 6 || newPassword.length > 72) {
-      return jsonResponse({ error: '새 패스워드는 6자 이상 입력해 주세요.' }, 400);
+      return jsonResponse({ error: '새 비밀번호는 6자 이상 입력해 주세요.' }, 400);
     }
 
     const admin = getAdminClient();
@@ -75,7 +75,7 @@ Deno.serve(async (req: Request) => {
       password: newPassword,
     });
     if (updateErr) {
-      return jsonResponse({ error: '패스워드 변경에 실패했습니다.' }, 500);
+      return jsonResponse({ error: '비밀번호를 재설정하지 못했습니다.' }, 500);
     }
 
     await admin.from('password_reset_logs').insert({

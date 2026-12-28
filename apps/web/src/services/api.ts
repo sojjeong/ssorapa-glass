@@ -143,7 +143,7 @@ export const authApi = {
     const email = loginIdToInternalEmail(loginId);
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error || !data.user) {
-      throw new Error('아이디 또는 패스워드가 올바르지 않습니다.');
+      throw new Error('아이디 또는 비밀번호가 올바르지 않습니다.');
     }
     const profile = await authApi.getMyProfile(data.user.id);
     if (!profile) {

@@ -35,8 +35,8 @@ export const nicknameSchema = z
 
 export const passwordSchema = z
   .string()
-  .min(6, '패스워드는 6자 이상 입력해 주세요.')
-  .max(72, '패스워드는 72자 이하로 입력해 주세요.');
+  .min(6, '비밀번호는 6자 이상 입력해 주세요.')
+  .max(72, '비밀번호는 72자 이하로 입력해 주세요.');
 
 export const signupSchema = z.object({
   loginId: loginIdSchema,
@@ -46,7 +46,7 @@ export const signupSchema = z.object({
 
 export const loginSchema = z.object({
   loginId: loginIdSchema,
-  password: z.string().min(1, '패스워드를 입력해 주세요.'),
+  password: z.string().min(1, '비밀번호를 입력해 주세요.'),
 });
 
 export const resetPasswordSchema = z.object({

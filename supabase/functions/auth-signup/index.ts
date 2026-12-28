@@ -19,7 +19,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: '닉네임은 2~16자로 입력해 주세요.' }, 400);
     }
     if (password.length < 6 || password.length > 72) {
-      return jsonResponse({ error: '패스워드는 6자 이상 입력해 주세요.' }, 400);
+      return jsonResponse({ error: '비밀번호는 6자 이상 입력해 주세요.' }, 400);
     }
 
     const admin = getAdminClient();
