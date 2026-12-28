@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DIFFICULTY_KO } from '@ssorapa/game-engine';
+import { X } from 'lucide-react';
 import { singleplayApi, type StageStatRow } from '../services/api';
 import { useAppStore } from '../store/useAppStore';
 
@@ -47,7 +48,7 @@ export function StatsPage() {
   const computePosition = (el: HTMLElement) => {
     const rect = el.getBoundingClientRect();
     const spaceBelow = window.innerHeight - rect.bottom;
-    const openUpward = spaceBelow < 180 && rect.top > 180;
+    const openUpward = spaceBelow < 200 && rect.top > 200;
     return {
       top: openUpward ? rect.top - 8 : rect.bottom + 8,
       right: Math.max(12, window.innerWidth - rect.right),
@@ -69,7 +70,7 @@ export function StatsPage() {
     });
   };
 
-  // 바깥 클릭, ESC, 스크롤 시 닫기
+  // 바깥 클릭, ESC, 리사이즈 시 닫기
   useEffect(() => {
     if (!popover) return;
     const onPointerDown = (e: PointerEvent) => {
@@ -81,47 +82,47 @@ export function StatsPage() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setPopover(null);
     };
-    const onScrollOrResize = () => setPopover(null);
+    const onResize = () => setPopover(null);
 
     document.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('resize', onScrollOrResize);
+    window.addEventListener('resize', onResize);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('resize', onScrollOrResize);
+      window.removeEventListener('resize', onResize);
     };
   }, [popover]);
 
   useEffect(() => () => cancelCloseTimer(), [cancelCloseTimer]);
 
   return (
-    <div className="app-shell space-y-3">
+    <div className="app-shell space-y-4">
       <div>
         <h1 className="app-title">
-          <span className="sub">SSORAPA GLASS</span>
+          <span className="sub">쏘라파 글라스</span>
           단계별 복원 통계
         </h1>
-        <p className="intro">
-          각 단계를 완료한 사람 수와 평균·최단 트라이 기록, 1등 달성자를 확인할 수 있어요.
+        <p className="intro" style={{ marginBottom: 0 }}>
+          단계별로 창을 복원한 인원과 평균·최소 행동 횟수, 1등을 확인할 수 있어요.
         </p>
       </div>
 
       <div className="sg-panel" style={{ padding: 0, overflowX: 'auto' }}>
         {loading ? (
-          <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>
+          <div style={{ padding: 28, textAlign: 'center', fontSize: 15, color: 'var(--muted)' }}>
             통계를 불러오는 중...
           </div>
         ) : (
-          <table className="w-full text-left" style={{ borderCollapse: 'collapse', fontSize: 13 }}>
+          <table className="w-full text-left" style={{ borderCollapse: 'collapse', fontSize: 14.5 }}>
             <thead>
-              <tr style={{ borderBottom: '1px solid var(--line)', color: 'var(--gold)' }}>
-                <th style={{ padding: '10px 8px 10px 12px', whiteSpace: 'nowrap' }}>단계</th>
-                <th style={{ padding: '10px 6px', whiteSpace: 'nowrap' }}>난이도</th>
-                <th style={{ padding: '10px 6px', textAlign: 'right', whiteSpace: 'nowrap' }}>완료</th>
-                <th style={{ padding: '10px 6px', textAlign: 'right', whiteSpace: 'nowrap' }}>평균</th>
-                <th style={{ padding: '10px 6px', textAlign: 'right', whiteSpace: 'nowrap' }}>최단</th>
-                <th style={{ padding: '10px 12px 10px 6px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+              <tr style={{ borderBottom: '1px solid var(--line)', color: 'var(--accent)' }}>
+                <th style={{ padding: '12px 10px 12px 16px', whiteSpace: 'nowrap' }}>단계</th>
+                <th style={{ padding: '12px 8px', whiteSpace: 'nowrap' }}>난이도</th>
+                <th style={{ padding: '12px 8px', textAlign: 'right', whiteSpace: 'nowrap' }}>완료</th>
+                <th style={{ padding: '12px 8px', textAlign: 'right', whiteSpace: 'nowrap' }}>평균</th>
+                <th style={{ padding: '12px 8px', textAlign: 'right', whiteSpace: 'nowrap' }}>최소</th>
+                <th style={{ padding: '12px 16px 12px 8px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                   1등
                 </th>
               </tr>
@@ -133,30 +134,30 @@ export function StatsPage() {
 
                 return (
                   <tr key={row.stage_id} style={{ borderBottom: '1px solid var(--line)' }}>
-                    <td style={{ padding: '9px 8px 9px 12px', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                    <td style={{ padding: '12px 10px 12px 16px', fontWeight: 700, whiteSpace: 'nowrap' }}>
                       {row.stage_id}단계
                     </td>
-                    <td style={{ padding: '9px 6px', color: 'var(--muted)', whiteSpace: 'nowrap' }}>
+                    <td style={{ padding: '12px 8px', color: 'var(--muted)', whiteSpace: 'nowrap' }}>
                       {DIFFICULTY_KO[row.difficulty]}
                     </td>
                     <td
-                      style={{ padding: '9px 6px', textAlign: 'right', whiteSpace: 'nowrap' }}
+                      style={{ padding: '12px 8px', textAlign: 'right', whiteSpace: 'nowrap' }}
                       className="tabular-nums"
                     >
                       {row.clear_count}명
                     </td>
                     <td
-                      style={{ padding: '9px 6px', textAlign: 'right', whiteSpace: 'nowrap' }}
+                      style={{ padding: '12px 8px', textAlign: 'right', whiteSpace: 'nowrap' }}
                       className="tabular-nums"
                     >
                       {row.avg_best_tries !== null ? `${row.avg_best_tries}회` : '-'}
                     </td>
                     <td
                       style={{
-                        padding: '9px 6px',
+                        padding: '12px 8px',
                         textAlign: 'right',
                         color: 'var(--accent)',
-                        fontWeight: 700,
+                        fontWeight: 800,
                         whiteSpace: 'nowrap',
                       }}
                       className="tabular-nums"
@@ -165,7 +166,7 @@ export function StatsPage() {
                     </td>
                     <td
                       style={{
-                        padding: '9px 12px 9px 6px',
+                        padding: '12px 16px 12px 8px',
                         textAlign: 'right',
                         whiteSpace: 'nowrap',
                       }}
@@ -176,9 +177,9 @@ export function StatsPage() {
                         <span
                           style={{
                             color: 'var(--ink)',
-                            fontWeight: 600,
+                            fontWeight: 700,
                             display: 'inline-block',
-                            maxWidth: 110,
+                            maxWidth: 130,
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             verticalAlign: 'bottom',
@@ -211,18 +212,18 @@ export function StatsPage() {
                           }}
                           style={{
                             font: 'inherit',
-                            fontSize: 12,
+                            fontSize: 13.5,
                             fontWeight: 700,
-                            color: isOpen ? '#241a08' : '#ffd98a',
-                            background: isOpen ? 'var(--gold)' : 'var(--panel2)',
-                            border: '1px solid var(--gold)',
+                            color: isOpen ? 'var(--accent-ink)' : 'var(--accent)',
+                            background: isOpen ? 'var(--accent)' : 'var(--accent-soft)',
+                            border: '1px solid var(--accent)',
                             borderRadius: 999,
-                            padding: '2px 8px',
+                            padding: '3px 10px',
                             cursor: 'pointer',
                             touchAction: 'manipulation',
                           }}
                         >
-                          공동 1등
+                          공동 1등 ({winners.length})
                         </button>
                       )}
                     </td>
@@ -252,13 +253,13 @@ export function StatsPage() {
             right: popover.right,
             transform: popover.openUpward ? 'translateY(-100%)' : undefined,
             zIndex: 60,
-            minWidth: 180,
-            maxWidth: 'min(260px, calc(100vw - 24px))',
+            minWidth: 210,
+            maxWidth: 'min(280px, calc(100vw - 24px))',
             background: 'var(--panel)',
-            border: '1px solid var(--gold)',
+            border: '1px solid var(--accent)',
             borderRadius: 12,
-            padding: '10px 12px',
-            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+            padding: '12px 14px',
+            boxShadow: 'var(--shadow-md)',
           }}
         >
           <div
@@ -267,14 +268,16 @@ export function StatsPage() {
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 8,
-              marginBottom: 8,
-              paddingBottom: 6,
+              marginBottom: 10,
+              paddingBottom: 8,
               borderBottom: '1px solid var(--line)',
             }}
           >
-            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--gold)' }}>
+            <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent)' }}>
               🏆 {popover.stageId}단계 공동 1등
-              {popover.minTries !== null ? ` (${popover.minTries}회 · ${popover.nicknames.length}명)` : ''}
+              {popover.minTries !== null
+                ? ` (${popover.minTries}회 · ${popover.nicknames.length}명)`
+                : ''}
             </span>
             {popover.pinned && (
               <button
@@ -285,13 +288,12 @@ export function StatsPage() {
                   background: 'transparent',
                   border: 'none',
                   color: 'var(--muted)',
-                  fontSize: 13,
                   cursor: 'pointer',
-                  padding: '0 2px',
-                  lineHeight: 1,
+                  padding: 2,
+                  display: 'inline-flex',
                 }}
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>
@@ -300,23 +302,24 @@ export function StatsPage() {
               listStyle: 'none',
               margin: 0,
               padding: 0,
-              maxHeight: 190,
+              maxHeight: 210,
               overflowY: 'auto',
               display: 'flex',
               flexDirection: 'column',
-              gap: 4,
+              gap: 5,
             }}
           >
             {popover.nicknames.map((nick, idx) => (
               <li
                 key={`${nick}-${idx}`}
                 style={{
-                  fontSize: 13,
+                  fontSize: 14,
+                  fontWeight: 600,
                   color: 'var(--ink)',
                   background: 'var(--panel2)',
                   border: '1px solid var(--line)',
                   borderRadius: 8,
-                  padding: '5px 9px',
+                  padding: '6px 10px',
                 }}
               >
                 {nick}

@@ -15,7 +15,6 @@
   --line-strong: color-mix(in srgb, var(--ink) 32%, var(--panel));
 
   --accent: light-dark(#087065, var(--ui-accent));
-  --gold: var(--accent);
   --accent-hover: color-mix(in srgb, var(--accent) 88%, var(--ink));
   --accent-ink: light-dark(var(--panel), var(--ui-bg-main));
   --accent-soft: light-dark(rgba(8, 112, 101, 0.12), var(--ui-accent-glow));
@@ -166,8 +165,7 @@
   cursor: not-allowed;
 }
 
-.sg-btn.primary,
-.sg-btn.gold {
+.sg-btn.primary {
   background: var(--accent);
   color: var(--accent-ink);
   border-color: var(--accent);

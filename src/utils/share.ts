@@ -1,34 +1,15 @@
 // 카카오톡 공유 문구 생성기: Web Share API 또는 클립보드 복사
+import { buildKakaoShareText as formatShareText, type ShareStageSummary } from '@ssorapa/shared';
 import type { PlayerProgress } from './storage.ts';
 import { STATIC_STAGES } from '../data/stages.ts';
 
 export function buildKakaoShareText(progress: PlayerProgress, siteUrl: string): string {
-  const solvedStages = Object.entries(progress.stages)
-    .filter(([, r]) => r.status === 'solved')
-    .map(([stageNum, r]) => {
-      const num = Number(stageNum);
-      const info = STATIC_STAGES.find((s) => s.stage === num);
-      const badge =
-        info?.difficulty === 'hard'
-          ? '🔥'
-          : info?.difficulty === 'medium'
-          ? '✨'
-          : '🟢';
-      return `${badge} ${num}단계: ${r.tries}트라이 성공`;
-    });
-
-  const failedStages = Object.entries(progress.stages)
-    .filter(([, r]) => r.status === 'failed')
-    .map(([stageNum, r]) => `❌ ${stageNum}단계: ${r.tries}트라이 실패`);
-
-  const summaryLines = [...solvedStages, ...failedStages];
-  const header = `🔮 쏘라파 글라스 (SSORAPA GLASS)\n나의 복원 기록 (${solvedStages.length}/10 완료)\n`;
-
-  return [
-    header,
-    summaryLines.length > 0 ? summaryLines.join('\n') : '아직 도전 기록이 없습니다.',
-    `\n👉 나도 도전하기: ${siteUrl}`,
-  ].join('\n');
+  const stages = Object.entries(progress.stages).map<ShareStageSummary>(([stageNum, record]) => {
+    const stage = Number(stageNum);
+    const info = STATIC_STAGES.find((entry) => entry.stage === stage);
+    return { stage, difficulty: info?.difficulty ?? 'easy', status: record.status, tries: record.tries };
+  });
+  return formatShareText(stages, siteUrl);
 }
 
 // 복사 & 카카오톡 공유 트리거

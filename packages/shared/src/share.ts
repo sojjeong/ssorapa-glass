@@ -1,4 +1,4 @@
-import type { Difficulty, StageStatus } from '@ssorapa/game-engine';
+import { DIFFICULTY_KO, type Difficulty, type StageStatus } from '@ssorapa/game-engine';
 
 export interface ShareStageSummary {
   stage: number;
@@ -14,20 +14,17 @@ export function buildKakaoShareText(
 ): string {
   const solved = stages.filter((s) => s.status === 'solved');
   const failed = stages.filter((s) => s.status === 'failed');
-
-  const solvedLines = solved.map((s) => {
-    const badge = s.difficulty === 'hard' ? '🔥' : s.difficulty === 'medium' ? '✨' : '🟢';
-    return `${badge} ${s.stage}단계: ${s.tries}트라이 성공`;
+  const summaryLines = [...solved, ...failed].map(({ stage, difficulty, status, tries }) => {
+    const result = status === 'solved' ? '✓ 성공' : '✗ 실패';
+    return `${stage}단계 (${DIFFICULTY_KO[difficulty]}) · ${result} · 행동 ${tries}회`;
   });
-  const failedLines = failed.map((s) => `❌ ${s.stage}단계: ${s.tries}트라이 실패`);
-  const summaryLines = [...solvedLines, ...failedLines];
 
   const owner = nickname ? `${nickname}님의 복원 기록` : '나의 복원 기록';
-  const header = `🔮 쏘라파 글라스 (SSORAPA GLASS)\n${owner} (${solved.length}/10 완료)\n`;
+  const header = `🔮 쏘라파 글라스\n${owner} (${solved.length}/10 완료)\n`;
 
   return [
     header,
-    summaryLines.length > 0 ? summaryLines.join('\n') : '아직 도전 기록이 없습니다.',
-    `\n👉 나도 도전하기: ${shareUrl}`,
+    summaryLines.length > 0 ? summaryLines.join('\n') : '아직 복원 기록이 없습니다.',
+    `\n👉 빛 단서로 창 복원하기: ${shareUrl}`,
   ].join('\n');
 }
