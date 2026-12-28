@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { DIFFICULTY_KO } from '@ssorapa/game-engine';
-import { Trophy } from 'lucide-react';
 import { singleplayApi, type StageStatRow } from '../services/api';
 import { useAppStore } from '../store/useAppStore';
 
@@ -18,55 +17,54 @@ export function StatsPage() {
   }, [showToast]);
 
   return (
-    <div className="max-w-4xl mx-auto px-3 sm:px-5 py-5 space-y-4">
-      <div className="flex items-center gap-2">
-        <Trophy className="w-5 h-5" style={{ color: 'var(--accent-gold)' }} />
-        <h1 className="font-display text-xl sm:text-2xl font-bold">
+    <div className="app-shell space-y-3">
+      <div>
+        <h1 className="app-title">
+          <span className="sub">SSORAPA GLASS</span>
           단계별 복원 통계
         </h1>
+        <p className="intro">각 단계를 완료한 사람 수와 평균·최단 트라이 기록을 확인할 수 있어요.</p>
       </div>
 
-      <div className="surface-card overflow-x-auto">
+      <div className="sg-panel" style={{ padding: 0, overflowX: 'auto' }}>
         {loading ? (
-          <div className="p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+          <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>
             통계를 불러오는 중...
           </div>
         ) : (
-          <table className="w-full text-left text-xs sm:text-sm">
+          <table className="w-full text-left" style={{ borderCollapse: 'collapse', fontSize: 13 }}>
             <thead>
-              <tr
-                className="border-b"
-                style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
-              >
-                <th className="py-3 px-3.5">단계</th>
-                <th className="py-3 px-3.5">난이도</th>
-                <th className="py-3 px-3.5 text-right">복원 완료</th>
-                <th className="py-3 px-3.5 text-right">평균 최소 트라이</th>
-                <th className="py-3 px-3.5 text-right">최단 기록</th>
+              <tr style={{ borderBottom: '1px solid var(--line)', color: 'var(--gold)' }}>
+                <th style={{ padding: '10px 12px' }}>단계</th>
+                <th style={{ padding: '10px 8px' }}>난이도</th>
+                <th style={{ padding: '10px 8px', textAlign: 'right' }}>완료</th>
+                <th style={{ padding: '10px 8px', textAlign: 'right' }}>평균</th>
+                <th style={{ padding: '10px 12px', textAlign: 'right' }}>최단</th>
               </tr>
             </thead>
             <tbody>
               {stats.map((row) => (
-                <tr
-                  key={row.stage_id}
-                  className="border-b last:border-b-0"
-                  style={{ borderColor: 'var(--border-subtle)' }}
-                >
-                  <td className="py-2.5 px-3.5 font-semibold">
-                    {row.stage_id}단계 · {row.title}
+                <tr key={row.stage_id} style={{ borderBottom: '1px solid var(--line)' }}>
+                  <td style={{ padding: '9px 12px', fontWeight: 600 }}>
+                    {row.stage_id}단계
                   </td>
-                  <td className="py-2.5 px-3.5" style={{ color: 'var(--text-secondary)' }}>
+                  <td style={{ padding: '9px 8px', color: 'var(--muted)', whiteSpace: 'nowrap' }}>
                     {DIFFICULTY_KO[row.difficulty]}
                   </td>
-                  <td className="py-2.5 px-3.5 text-right tabular-nums font-semibold">
+                  <td style={{ padding: '9px 8px', textAlign: 'right' }} className="tabular-nums">
                     {row.clear_count}명
                   </td>
-                  <td className="py-2.5 px-3.5 text-right tabular-nums">
+                  <td style={{ padding: '9px 8px', textAlign: 'right' }} className="tabular-nums">
                     {row.avg_best_tries !== null ? `${row.avg_best_tries}회` : '-'}
                   </td>
                   <td
-                    className="py-2.5 px-3.5 text-right tabular-nums font-bold"
-                    style={{ color: 'var(--accent-gold)' }}
+                    style={{
+                      padding: '9px 12px',
+                      textAlign: 'right',
+                      color: 'var(--accent)',
+                      fontWeight: 700,
+                    }}
+                    className="tabular-nums"
                   >
                     {row.min_best_tries !== null ? `${row.min_best_tries}회` : '-'}
                   </td>
