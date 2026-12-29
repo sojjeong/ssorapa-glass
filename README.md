@@ -32,4 +32,4 @@ npm run build
 
 환경 변수는 `apps/web/.env.example`을 참고하여 `apps/web/.env.local`에 설정합니다.
 
-오늘의 챌린지 변경을 배포할 때는 Supabase 마이그레이션을 먼저 적용하고 `singleplay-action` Edge Function과 웹 앱을 이어서 배포합니다. 한국 시간 0시에 새 날짜가 시작되며, 해당 날짜의 첫 요청이 공통 문제 10개를 생성합니다. 루트의 `index.html`은 로컬에서 날짜별 문제를 생성하는 독립 실행판입니다.
+오늘의 챌린지 변경을 배포할 때는 Supabase 마이그레이션을 먼저 적용하고 Edge Functions와 웹 앱을 이어서 배포합니다. `master` 브랜치에 `supabase/functions/**` 또는 `supabase/config.toml` 변경이 푸시되면 `.github/workflows/deploy-supabase-functions.yml` 워크플로가 Edge Functions를 자동 배포합니다(GitHub 저장소 시크릿 `SUPABASE_ACCESS_TOKEN` 필요). 한국 시간 0시에 새 날짜가 시작되며, 해당 날짜의 첫 요청이 공통 문제 10개를 생성합니다. 루트의 `index.html`은 로컬에서 날짜별 문제를 생성하는 독립 실행판입니다.
