@@ -5,7 +5,7 @@
 // - flipped: 뒤집기(거울상) 여부
 // 모양: tri_small은 앰버 직각이등변삼각형(두 변 각 2칸),
 // tri_isosceles_small은 크리스탈 이등변삼각형(밑변 2칸·높이 1칸),
-// obsidian_1x2도 같은 이등변삼각형(1×2칸)이다.
+// obsidian_1x2는 1×2칸 직사각형이다.
 // 모든 배치는 배치 규칙 검증기(보드 안/변 접촉 금지/겹침 금지/완전 은폐 금지)와
 // 36개 포트 시뮬레이터를 통과한 값이며, test/logic.test.js에서 검증한다.
 export type GameMode = 'basic' | 'crystal' | 'obsidian' | 'both';

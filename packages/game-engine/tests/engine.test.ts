@@ -7,6 +7,7 @@ import {
   checkPlacement,
   computePuzzleMetrics,
   generatePuzzle,
+  getUniqueOrientations,
   isCorrectGuess,
   mixColors,
   placedPolygon,
@@ -15,6 +16,10 @@ import {
   validatePlacement,
 } from '../src/index.js';
 import type { PieceColor, PiecePlacement } from '../src/index.js';
+import {
+  PIECE_BY_ID as SUPABASE_PIECE_BY_ID,
+  isCorrectGuess as supabaseIsCorrectGuess,
+} from '../../../supabase/functions/_shared/engine.js';
 
 describe('@ssorapa/game-engine', () => {
   it('defines 36 ports and 7 pieces on a 10x8 board', () => {
@@ -110,6 +115,57 @@ describe('@ssorapa/game-engine', () => {
 
     const wrong = stage1.map((p) => (p.pieceId === 'ruby' ? { ...p, x: 0, y: 0 } : p));
     expect(isCorrectGuess(wrong, stage1)).toBe(false);
+  });
+
+  it('treats obsidian as a 2x1 rectangle invariant to 180-degree rotation and flip', () => {
+    const obsidianOrientations = getUniqueOrientations('obsidian');
+    expect(obsidianOrientations).toHaveLength(2);
+    expect(obsidianOrientations.map((o) => [o.width, o.height])).toEqual([
+      [2, 1],
+      [1, 2],
+    ]);
+    expect(SUPABASE_PIECE_BY_ID.obsidian.polygon).toEqual([
+      [0, 0],
+      [2, 0],
+      [2, 1],
+      [0, 1],
+    ]);
+
+    // Stage 10 has horizontal obsidian at (6, 2, rot: 0, flip: false)
+    const stage10 = STATIC_STAGES[9].pieces;
+    for (const rot of [0, 2] as const) {
+      for (const flip of [false, true]) {
+        const guess = stage10.map((p) => (p.pieceId === 'obsidian' ? { ...p, rot, flip } : p));
+        expect(isCorrectGuess(guess, stage10)).toBe(true);
+        expect(supabaseIsCorrectGuess(guess, stage10)).toBe(true);
+      }
+    }
+    const verticalWrong = stage10.map((p) =>
+      p.pieceId === 'obsidian' ? { ...p, rot: 1 as const, flip: false } : p,
+    );
+    expect(isCorrectGuess(verticalWrong, stage10)).toBe(false);
+    expect(supabaseIsCorrectGuess(verticalWrong, stage10)).toBe(false);
+
+    // Stage 8 has vertical obsidian at (5, 6, rot: 3, flip: true)
+    const stage8 = STATIC_STAGES[7].pieces;
+    for (const rot of [1, 3] as const) {
+      for (const flip of [false, true]) {
+        const guess = stage8.map((p) => (p.pieceId === 'obsidian' ? { ...p, rot, flip } : p));
+        expect(isCorrectGuess(guess, stage8)).toBe(true);
+        expect(supabaseIsCorrectGuess(guess, stage8)).toBe(true);
+      }
+    }
+
+    // Absorbs beams hitting from all four directions, including on board edge
+    const edgeObsidian: PiecePlacement[] = [
+      { pieceId: 'obsidian', x: 4, y: 0, rot: 0, flip: false },
+    ];
+    for (const portId of ['5', '6', 'M', 'N', 'A', '11']) {
+      const res = traceBeam(edgeObsidian, portId);
+      expect(res.absorbed, `port ${portId} should be absorbed`).toBe(true);
+      expect(res.exitId).toBeNull();
+      expect(res.color).toBeNull();
+    }
   });
 
   it('generates valid puzzles deterministically across all difficulties and modes', () => {

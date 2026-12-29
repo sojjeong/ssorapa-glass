@@ -81,7 +81,8 @@ export const PIECES: readonly PieceDef[] = [
     color: 'black',
     expansion: 'obsidian',
     polygon: [
-      [1, 0],
+      [0, 0],
+      [2, 0],
       [2, 1],
       [0, 1],
     ],

@@ -46,7 +46,7 @@ export const PIECES: readonly { id: PieceId; color: PieceColor; polygon: readonl
   { id: 'opal-square', color: 'white', polygon: [[1, 0], [2, 1], [1, 2], [0, 1]] },
   { id: 'opal-triangle', color: 'white', polygon: [[2, 0], [4, 2], [0, 2]] },
   { id: 'crystal', color: 'transparent', polygon: [[1, 0], [2, 1], [0, 1]] },
-  { id: 'obsidian', color: 'black', polygon: [[1, 0], [2, 1], [0, 1]] },
+  { id: 'obsidian', color: 'black', polygon: [[0, 0], [2, 0], [2, 1], [0, 1]] },
 ];
 
 export const PIECE_BY_ID = Object.fromEntries(PIECES.map((p) => [p.id, p])) as Record<

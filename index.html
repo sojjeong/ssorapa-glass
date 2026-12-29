@@ -155,7 +155,7 @@
       <li><span class="swatch" style="background:#fafafa"></span><b>오팔 (흰색) 마름모</b> — 대각선이 2칸 × 2칸인 마름모예요.</li>
       <li><span class="swatch" style="background:#fafafa"></span><b>오팔 (흰색) 삼각형</b> — 사파이어와 같은 큰 이등변삼각형(밑변 4칸, 높이 2칸)이에요.</li>
       <li><span class="swatch" style="background:#a8d8ea"></span><b>클리어 크리스탈 (투명, 7·9·10단계)</b> — 밑변 2칸·높이 1칸인 이등변삼각형이에요.</li>
-      <li><span class="swatch" style="background:#151515"></span><b>흑요석 납 블록 (검정, 8·10단계)</b> — 1×2칸을 차지하는 이등변삼각형(밑변 2칸·높이 1칸)으로, 뾰족한 부분을 세워 산처럼 배치해요.</li>
+      <li><span class="swatch" style="background:#151515"></span><b>흑요석 납 블록 (검정, 8·10단계)</b> — 가로 2칸·세로 1칸을 차지하는 직사각형이에요.</li>
     </ul>
     <p>크리스탈과 흑요석도 다른 조각과 같은 배치 규칙(격자 일치, 창틀 내부 배치, 변 접촉 금지, 완전 은폐 금지)이 적용돼요.</p>
   </details>
@@ -184,7 +184,7 @@ const PIECES = [
   { id:'opal-square',    nameKo:'오팔 흰색 마름모', color:'white', polygon:[[1,0],[2,1],[1,2],[0,1]] },
   { id:'opal-triangle',  nameKo:'오팔 흰색 삼각형', color:'white', polygon:[[2,0],[4,2],[0,2]] },
   { id:'crystal',        nameKo:'클리어 크리스탈 투명', color:'transparent', polygon:[[1,0],[2,1],[0,1]] },
-  { id:'obsidian',       nameKo:'흑요석 검정', color:'black', polygon:[[1,0],[2,1],[0,1]] },
+  { id:'obsidian',       nameKo:'흑요석 검정', color:'black', polygon:[[0,0],[2,0],[2,1],[0,1]] },
 ];
 const PIECE_BY_ID = Object.fromEntries(PIECES.map(p => [p.id, p]));
 
@@ -1140,9 +1140,6 @@ function isCorrect(guess, puzzle=PUZZLE) {
   return guess.every(pl=>{
     const target=want.get(pl.pieceId);
     if (!target) return false;
-    // 흑요석은 개정판 룰상 차지하는 칸의 위치만 기록하면 되므로 방향은 보지 않는다
-    if (pl.pieceId==='obsidian')
-      return occupiedCellKey(placedPolygon(pl))===occupiedCellKey(placedPolygon(target));
     return polygonKey(placedPolygon(pl))===polygonKey(placedPolygon(target));
   });
 }

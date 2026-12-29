@@ -65,8 +65,8 @@ export const PIECES: readonly PieceDef[] = [
     nameKo: '흑요석 (검은색)',
     color: 'black',
     expansion: 'obsidian',
-    // 1×2칸을 차지하는 이등변삼각형, 뾰족한 쪽을 위로 세워 배치
-    polygon: [[1, 0], [2, 1], [0, 1]],
+    // 1×2칸을 차지하는 직사각형 (방향 무관)
+    polygon: [[0, 0], [2, 0], [2, 1], [0, 1]],
   },
 ] as const;
 

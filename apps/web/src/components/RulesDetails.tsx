@@ -54,7 +54,7 @@ export function RulesDetails() {
         </p>
         <p>
           <b>{PIECE_BY_ID.obsidian.nameKo}</b>에 닿으면 빛이 흡수돼요. 이때 빛 단서에는 흡수 여부가
-          표시돼요. 복원 설계도에는 흑요석도 정확한 위치와 방향에 배치해야 해요.
+          표시돼요. 복원 설계도에는 흑요석이 차지하는 두 칸의 위치만 맞으면 정답으로 인정돼요.
         </p>
         <p>
           오늘의 챌린지에서 같은 빛 단서를 다시 확인해도 행동 횟수는 늘지 않아요. 멀티플레이에서
@@ -116,7 +116,7 @@ export function RulesDetails() {
           </li>
           <li>
             <span className="swatch" style={{ background: PIECE_FILL.black }} />
-            <b>{PIECE_BY_ID.obsidian.nameKo}</b> (8·10단계) — 밑변 2칸·높이 1칸 이등변삼각형이에요.
+            <b>{PIECE_BY_ID.obsidian.nameKo}</b> (8·10단계) — 가로 2칸·세로 1칸 직사각형이에요.
           </li>
         </ul>
       </details>
