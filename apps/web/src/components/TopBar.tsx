@@ -165,12 +165,20 @@ export function TopBar() {
           )}
         </div>
 
-        <nav className="sg-nav-links" aria-label="주요 메뉴">
+        <nav
+          className={`sg-nav-links${profile?.is_admin ? ' has-admin' : ''}`}
+          aria-label="주요 메뉴"
+        >
           {NAV_ITEMS.map(({ to, label }) => (
             <NavLink key={to} to={to} className="sg-nav-link">
               {label}
             </NavLink>
           ))}
+          {profile?.is_admin && (
+            <NavLink to="/admin/feedback" className="sg-nav-link">
+              관리자
+            </NavLink>
+          )}
         </nav>
       </div>
     </header>

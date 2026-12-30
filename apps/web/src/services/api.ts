@@ -164,11 +164,15 @@ export const authApi = {
   async getMyProfile(userId: string): Promise<UserProfile | null> {
     const { data, error } = await supabase
       .from('ssorapa_profiles')
-      .select('id, login_id, nickname, current_stage')
+      .select('id, login_id, nickname, current_stage, is_admin')
       .eq('id', userId)
       .maybeSingle();
-    if (error) return null;
-    return data as UserProfile | null;
+    if (error || !data) return null;
+    const row = data as Omit<UserProfile, 'is_admin'> & { is_admin?: boolean | null };
+    return {
+      ...row,
+      is_admin: Boolean(row.is_admin),
+    };
   },
 };
 
@@ -489,6 +493,21 @@ export interface FeedbackSubmitPayload {
   context?: Record<string, unknown>;
 }
 
+export type FeedbackStatus = 'open' | 'reviewing' | 'resolved' | 'closed';
+
+export interface FeedbackReportRow {
+  id: string;
+  user_id: string | null;
+  nickname: string | null;
+  category: 'bug' | 'idea' | 'etc';
+  message: string;
+  contact_email: string | null;
+  context_json: Record<string, unknown>;
+  status: FeedbackStatus;
+  created_at: string;
+  resolved_at: string | null;
+}
+
 export const feedbackApi = {
   async submit(payload: FeedbackSubmitPayload) {
     return invokeEdgeFunction<{ ok: boolean; id: string }>(
@@ -501,5 +520,22 @@ export const feedbackApi = {
       },
       false,
     );
+  },
+};
+
+export const adminFeedbackApi = {
+  async list(): Promise<FeedbackReportRow[]> {
+    const res = await invokeEdgeFunction<{ reports: FeedbackReportRow[] }>('admin-feedback', {
+      action: 'list',
+    });
+    return res.reports ?? [];
+  },
+
+  async updateStatus(id: string, status: FeedbackStatus): Promise<FeedbackReportRow> {
+    const res = await invokeEdgeFunction<{ ok: boolean; report: FeedbackReportRow }>(
+      'admin-feedback',
+      { action: 'update-status', id, status },
+    );
+    return res.report;
   },
 };

@@ -7,6 +7,7 @@ import { RulesModal } from './components/RulesModal';
 import { ToastBanner } from './components/ToastBanner';
 import { TopBar } from './components/TopBar';
 import { supabase } from './lib/supabase';
+import { AdminFeedbackPage } from './pages/AdminFeedbackPage';
 import { MultiplayerLobbyPage } from './pages/MultiplayerLobbyPage';
 import { MultiplayerRoomPage } from './pages/MultiplayerRoomPage';
 import { ShareSnapshotPage } from './pages/ShareSnapshotPage';
@@ -63,6 +64,8 @@ export function App() {
             <Route path="/multi/:code" element={<MultiplayerRoomPage />} />
             <Route path="/stats" element={<StatsPage />} />
             <Route path="/s/:shortCode" element={<ShareSnapshotPage />} />
+            <Route path="/admin" element={<AdminFeedbackPage />} />
+            <Route path="/admin/feedback" element={<AdminFeedbackPage />} />
           </Routes>
         </main>
         <AppFooter />

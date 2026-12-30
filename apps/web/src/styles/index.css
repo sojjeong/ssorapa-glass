@@ -1263,6 +1263,10 @@ svg.board {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
+  .sg-nav-links.has-admin {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .sg-nav-link {
     padding-inline: 4px;
     font-size: 13.5px;
@@ -1547,4 +1551,238 @@ svg.board {
     flex: 1;
     min-height: 44px;
   }
+}
+
+/* 관리자 피드백 관리 페이지 */
+.sg-admin-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sg-admin-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+}
+
+.sg-admin-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sg-admin-tab,
+.sg-admin-chip {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13.5px;
+}
+
+.sg-admin-chip.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.sg-admin-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.sg-admin-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 36px 20px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14.5px;
+}
+
+.sg-admin-empty p {
+  margin: 0;
+}
+
+.sg-admin-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sg-admin-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.sg-admin-card.is-completed {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+}
+
+.sg-admin-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sg-admin-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.sg-admin-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.sg-admin-badge.cat-bug {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+}
+
+.sg-admin-badge.cat-idea {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.sg-admin-badge.cat-etc {
+  color: var(--muted);
+  background: var(--panel2);
+  border-color: var(--line);
+}
+
+.sg-admin-badge.status-open {
+  color: var(--warn);
+  background: var(--warn-bg);
+  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
+}
+
+.sg-admin-badge.status-done {
+  color: var(--ok);
+  background: var(--ok-bg);
+  border-color: color-mix(in srgb, var(--ok) 35%, transparent);
+}
+
+.sg-admin-time {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.sg-admin-message {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.sg-admin-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.sg-admin-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sg-admin-email {
+  color: var(--accent);
+  text-decoration: none;
+  word-break: break-all;
+}
+
+.sg-admin-email:hover {
+  text-decoration: underline;
+}
+
+.sg-admin-context {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel2);
+  padding: 8px 11px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.sg-admin-context summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.sg-admin-context-list {
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sg-admin-context-row {
+  display: flex;
+  gap: 8px;
+}
+
+.sg-admin-context-row dt {
+  flex: 0 0 58px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.sg-admin-context-row dd {
+  margin: 0;
+  min-width: 0;
+  word-break: break-all;
+}
+
+.sg-admin-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+@keyframes sg-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sg-spin {
+  animation: sg-spin 0.9s linear infinite;
 }

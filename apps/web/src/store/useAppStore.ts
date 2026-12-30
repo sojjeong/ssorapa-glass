@@ -8,6 +8,7 @@ export interface UserProfile {
   login_id: string;
   nickname: string;
   current_stage: number;
+  is_admin: boolean;
 }
 
 export interface ToastMessage {
