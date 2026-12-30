@@ -109,9 +109,46 @@ jobs:
               );
             `);
 
-            const appliedRows = await runQuery(
+            let appliedRows = await runQuery(
               `SELECT version, name FROM supabase_migrations.schema_migrations ORDER BY version;`
             );
+
+            // One-time baseline bootstrap if earlier migrations were applied manually via SQL Editor
+            if (appliedRows.length === 0) {
+              const [check] = await runQuery(`
+                SELECT
+                  to_regclass('public.ssorapa_profiles') IS NOT NULL AS has_init,
+                  EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public'
+                      AND table_name = 'stage_progress'
+                      AND column_name = 'challenge_date'
+                  ) AS has_daily;
+              `);
+              if (check && check.has_init && check.has_daily) {
+                console.log('Detected existing schema without migration history; baselining pre-existing migrations (<= 20261229000001)...');
+                const baselineFiles = fs
+                  .readdirSync(path.resolve('supabase/migrations'))
+                  .filter((f) => f.endsWith('.sql'))
+                  .sort();
+                for (const file of baselineFiles) {
+                  const m = /^(\d+)_(.+)\.sql$/.exec(file);
+                  if (!m) continue;
+                  const [, version, name] = m;
+                  if (version <= '20261229000001') {
+                    const safeVersion = version.replace(/'/g, "''");
+                    const safeName = name.replace(/'/g, "''");
+                    await runQuery(
+                      `INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES ('${safeVersion}', '${safeName}') ON CONFLICT (version) DO NOTHING;`
+                    );
+                  }
+                }
+                appliedRows = await runQuery(
+                  `SELECT version, name FROM supabase_migrations.schema_migrations ORDER BY version;`
+                );
+              }
+            }
+
             const appliedVersions = new Set(appliedRows.map((r) => String(r.version)));
             const appliedNames = new Set(
               appliedRows.map((r) => r.name).filter((n) => typeof n === 'string' && n.length > 0)
