@@ -481,3 +481,25 @@ export const multiplayerApi = {
     }>('room-action', { action: 'submit', roomId, pieces });
   },
 };
+
+export interface FeedbackSubmitPayload {
+  category: 'bug' | 'idea' | 'etc';
+  message: string;
+  contactEmail?: string;
+  context?: Record<string, unknown>;
+}
+
+export const feedbackApi = {
+  async submit(payload: FeedbackSubmitPayload) {
+    return invokeEdgeFunction<{ ok: boolean; id: string }>(
+      'submit-feedback',
+      {
+        category: payload.category,
+        message: payload.message,
+        contactEmail: payload.contactEmail,
+        context: payload.context,
+      },
+      false,
+    );
+  },
+};

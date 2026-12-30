@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
+export type FeedbackCategory = 'bug' | 'idea' | 'etc';
 
 export interface UserProfile {
   id: string;
@@ -28,6 +29,10 @@ interface AppState {
   setAuthModalOpen: (open: boolean) => void;
   rulesModalOpen: boolean;
   setRulesModalOpen: (open: boolean) => void;
+  feedbackModalOpen: boolean;
+  feedbackPresetCategory: FeedbackCategory;
+  openFeedbackModal: (category?: FeedbackCategory) => void;
+  setFeedbackModalOpen: (open: boolean) => void;
 
   toast: ToastMessage | null;
   showToast: (message: string, tone?: ToastMessage['tone']) => void;
@@ -82,6 +87,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   setAuthModalOpen: (authModalOpen) => set({ authModalOpen }),
   rulesModalOpen: false,
   setRulesModalOpen: (rulesModalOpen) => set({ rulesModalOpen }),
+  feedbackModalOpen: false,
+  feedbackPresetCategory: 'bug',
+  openFeedbackModal: (category = 'bug') =>
+    set({ feedbackModalOpen: true, feedbackPresetCategory: category }),
+  setFeedbackModalOpen: (feedbackModalOpen) => set({ feedbackModalOpen }),
 
   toast: null,
   showToast: (message, tone = 'info') => {

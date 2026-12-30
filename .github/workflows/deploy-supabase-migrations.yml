@@ -1,0 +1,170 @@
+name: Deploy Supabase DB Migrations
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'supabase/migrations/**'
+      - '.github/workflows/deploy-supabase-migrations.yml'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '실제 적용 없이 적용될 마이그레이션만 미리 확인'
+        required: false
+        default: false
+        type: boolean
+      include_all:
+        description: 'CLI 모드에서 로컬 타임스탬프가 원격보다 앞선 마이그레이션도 포함 (--include-all)'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: deploy-supabase-migrations
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'phkebpzrofljgqdtvefn' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Supabase access token
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::GitHub repository secret SUPABASE_ACCESS_TOKEN is not set."
+            exit 1
+          fi
+
+      - name: Setup Supabase CLI (when DB password is provided)
+        if: env.SUPABASE_DB_PASSWORD != ''
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+          github-token: ${{ github.token }}
+
+      - name: Push DB migrations via Supabase CLI
+        if: env.SUPABASE_DB_PASSWORD != ''
+        env:
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+          INCLUDE_ALL: ${{ github.event.inputs.include_all }}
+        run: |
+          supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+          ARGS=()
+          if [ "$INCLUDE_ALL" = "true" ]; then
+            ARGS+=(--include-all)
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            supabase db push --dry-run "${ARGS[@]}"
+          else
+            supabase db push --yes "${ARGS[@]}"
+          fi
+
+      - name: Push DB migrations via Supabase Management API
+        if: env.SUPABASE_DB_PASSWORD == ''
+        env:
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          node <<'EOF'
+          const fs = require('node:fs');
+          const path = require('node:path');
+
+          const token = process.env.SUPABASE_ACCESS_TOKEN;
+          const projectRef = process.env.SUPABASE_PROJECT_REF;
+          const dryRun = process.env.DRY_RUN === 'true';
+          const endpoint = `https://api.supabase.com/v1/projects/${projectRef}/database/query`;
+
+          async function runQuery(query) {
+            const res = await fetch(endpoint, {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ query }),
+            });
+            const text = await res.text();
+            if (!res.ok) {
+              throw new Error(`Supabase API ${res.status}: ${text}`);
+            }
+            return text ? JSON.parse(text) : [];
+          }
+
+          async function main() {
+            await runQuery(`
+              CREATE SCHEMA IF NOT EXISTS supabase_migrations;
+              CREATE TABLE IF NOT EXISTS supabase_migrations.schema_migrations (
+                version text PRIMARY KEY,
+                statements text[],
+                name text
+              );
+            `);
+
+            const appliedRows = await runQuery(
+              `SELECT version, name FROM supabase_migrations.schema_migrations ORDER BY version;`
+            );
+            const appliedVersions = new Set(appliedRows.map((r) => String(r.version)));
+            const appliedNames = new Set(
+              appliedRows.map((r) => r.name).filter((n) => typeof n === 'string' && n.length > 0)
+            );
+            console.log(`Already applied migrations: ${appliedVersions.size}`);
+
+            const dir = path.resolve('supabase/migrations');
+            const files = fs
+              .readdirSync(dir)
+              .filter((f) => f.endsWith('.sql'))
+              .sort();
+
+            const pending = [];
+            for (const file of files) {
+              const match = /^(\d+)_(.+)\.sql$/.exec(file);
+              if (!match) {
+                console.log(`Skipping non-standard filename: ${file}`);
+                continue;
+              }
+              const [, version, name] = match;
+              if (appliedVersions.has(version) || appliedNames.has(name)) {
+                console.log(`Skipping already applied: ${file}`);
+                continue;
+              }
+              pending.push({ file, version, name });
+            }
+
+            if (pending.length === 0) {
+              console.log('No pending migrations to apply.');
+              return;
+            }
+
+            console.log(`Pending migrations (${pending.length}): ${pending.map((p) => p.file).join(', ')}`);
+            if (dryRun) {
+              console.log('DRY_RUN=true — skipping execution.');
+              return;
+            }
+
+            for (const item of pending) {
+              console.log(`Applying ${item.file}...`);
+              const sql = fs.readFileSync(path.join(dir, item.file), 'utf8');
+              await runQuery(sql);
+              const safeVersion = item.version.replace(/'/g, "''");
+              const safeName = item.name.replace(/'/g, "''");
+              await runQuery(
+                `INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES ('${safeVersion}', '${safeName}') ON CONFLICT (version) DO NOTHING;`
+              );
+              console.log(`Applied ${item.file} successfully.`);
+            }
+          }
+
+          main().catch((err) => {
+            console.error(err);
+            process.exit(1);
+          });
+          EOF

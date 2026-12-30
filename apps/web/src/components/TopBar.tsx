@@ -1,4 +1,4 @@
-import { BookOpen, LogOut, Monitor, Moon, Sun, UserRound } from 'lucide-react';
+import { CircleHelp, LogOut, MessageSquarePlus, Monitor, Moon, Sun, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { authApi } from '../services/api';
@@ -27,6 +27,7 @@ export function TopBar() {
     setAuth,
     setAuthModalOpen,
     setRulesModalOpen,
+    openFeedbackModal,
     showToast,
   } = useAppStore();
 
@@ -68,8 +69,20 @@ export function TopBar() {
             aria-label="규칙"
             aria-haspopup="dialog"
           >
-            <BookOpen size={16} aria-hidden="true" />
+            <CircleHelp size={16} aria-hidden="true" />
             <span className="sg-nav-button-label">규칙</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openFeedbackModal('bug')}
+            className="sg-btn sg-nav-control sg-nav-feedback-desktop"
+            title="버그 제보 및 기능 건의"
+            aria-label="버그 제보 · 건의"
+            aria-haspopup="dialog"
+          >
+            <MessageSquarePlus size={16} aria-hidden="true" />
+            <span className="sg-nav-button-label">제보</span>
           </button>
 
           <button
@@ -120,6 +133,18 @@ export function TopBar() {
                 <span className="sg-nav-nickname" title={profile.nickname}>
                   {profile.nickname}
                 </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccountOpen(false);
+                    openFeedbackModal('bug');
+                  }}
+                  className="sg-btn sg-nav-menu-item sg-nav-feedback-mobile"
+                  aria-haspopup="dialog"
+                >
+                  <MessageSquarePlus size={16} aria-hidden="true" />
+                  버그 제보 · 건의
+                </button>
                 <button type="button" onClick={handleLogout} className="sg-btn sg-nav-logout">
                   <LogOut size={16} aria-hidden="true" />
                   로그아웃

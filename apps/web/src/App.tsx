@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { AppFooter } from './components/AppFooter';
 import { AuthModal } from './components/AuthModal';
+import { FeedbackModal } from './components/FeedbackModal';
 import { RulesModal } from './components/RulesModal';
 import { ToastBanner } from './components/ToastBanner';
 import { TopBar } from './components/TopBar';
@@ -63,8 +65,10 @@ export function App() {
             <Route path="/s/:shortCode" element={<ShareSnapshotPage />} />
           </Routes>
         </main>
+        <AppFooter />
         <AuthModal />
         <RulesModal />
+        <FeedbackModal />
         <ToastBanner />
       </div>
     </BrowserRouter>
